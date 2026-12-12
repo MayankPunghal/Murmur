@@ -1,0 +1,137 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { html, Icon } from './h.js';
+import { Cover, tintOf, Ring } from './components.js';
+import { useStore } from '../lib/store.js';
+import { library, importJobs, getBook } from '../lib/library.js';
+import { player, open as openBook, toggle } from '../lib/player.js';
+import { settings } from '../lib/settings.js';
+import { engineState, loadEngine, isMock } from '../lib/tts/engine.js';
+import * as db from '../lib/db.js';
+import { navigate, openNowPlaying, toast } from './ui-state.js';
+import { runImport, takeSharedFiles } from './importer.js';
+import { fmtDuration, fmtBytes } from '../lib/util.js';
+import { renderState } from '../lib/synth.js';
+
+const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
+
+export function EngineCard() {
+  const e = useStore(engineState);
+  const s = useStore(settings, (x) => x.engine);
+  if (isMock() || s !== 'kokoro' || e.status === 'ready') return null;
+  const loading = e.status === 'loading';
+  return html`<div class="setup">
+    <div class="ic"><${Icon} n="voice" /></div>
+    <div class="grow">
+      <b>${loading ? 'Installing your voice…' : e.status === 'error' ? 'Voice engine failed to load' : 'Install the voice engine'}</b>
+      <div class="dim" style="font-size:12.5px;margin-top:2px">${loading ? e.message : e.status === 'error' ? e.message : 'One-time ~92 MB download. After that everything runs offline on this device.'}</div>
+      ${loading && html`<div class="prog" style="margin-top:8px"><i style=${{ width: Math.round(e.progress * 100) + '%' }}></i></div>`}
+    </div>
+    ${!loading && html`<button class="btn primary sm" onClick=${() => loadEngine(settings.get()).catch((err) => toast(err.message))}>${e.status === 'error' ? 'Retry' : 'Install'}</button>`}
+  </div>`;
+}
+
+export function Home() {
+  const { books, loaded } = useStore(library);
+  const p = useStore(player, (s) => ({ bookId: s.bookId, status: s.status, bookPos: s.bookPos, bookDur: s.bookDur, chTitle: s.chTitle }));
+  const [stats, setStats] = useState({ today: 0, week: 0 });
+  useEffect(() => { db.kvGet('stats').then((st = {}) => { const today = new Date().toISOString().slice(0, 10); let week = 0; for (let i = 0; i < 7; i++) week += st[new Date(Date.now() - i * 864e5).toISOString().slice(0, 10)] || 0; setStats({ today: st[today] || 0, week }); }); }, [p.status]);
+  const inProgress = books.filter((b) => b.progress > 0 && b.progress < 0.995);
+  const hero = books.find((b) => b.id === p.bookId) || inProgress[0] || books[0];
+  const heroProg = hero ? (hero.id === p.bookId && p.bookDur ? p.bookPos / p.bookDur : hero.progress || 0) : 0;
+  const playing = p.status === 'playing' || p.status === 'buffering';
+  const startHero = async () => { if (hero.id === p.bookId) { openNowPlaying(); return; } await openBook(hero.id, { autoplay: false }); openNowPlaying(); };
+  const sample = async () => { try { const r = await fetch('samples/the-salt-lantern.epub'); const f = new File([await r.blob()], 'The Salt Lantern.epub'); await runImport([f], { open: (b) => navigate('/book/' + b.id) }); } catch { toast('Could not load the sample'); } };
+
+  if (!loaded) return html`<div class="view scroll"><div class="page-pad"><div class="skel" style="height:32px;width:200px;margin:12px 0"></div><div class="skel" style="height:150px;border-radius:24px"></div></div></div>`;
+  return html`<div class="view scroll ${p.bookId ? 'has-mini' : ''}">
+    <div class="glow" style=${{ '--tint': hero ? tintOf(hero) : '255,150,60' }}></div>
+    <div style="position:relative">
+      <div class="page-pad"><h1 class="title">${greet()}</h1><div class="dim">${books.length ? 'Pick up where you left off.' : 'Your private audiobook studio.'}</div></div>
+      <${EngineCard} />
+      ${!books.length ? html`
+        <div class="empty">
+          <div class="logo"><svg width="46" height="46" viewBox="0 0 24 24" fill="#1a1105"><rect x="3" y="10" width="2.4" height="4" rx="1.2"/><rect x="7.3" y="7" width="2.4" height="10" rx="1.2"/><rect x="11.6" y="3" width="2.4" height="18" rx="1.2"/><rect x="15.9" y="6.5" width="2.4" height="11" rx="1.2"/><rect x="20" y="10" width="2.4" height="4" rx="1.2"/></svg></div>
+          <h2>Any book, in a voice you choose</h2>
+          <p>Add an EPUB or PDF. Murmur finds the real chapters, skips the contents page, copyright and footnotes, then reads it aloud with an AI voice that runs entirely on your phone.</p>
+          <div class="col gap12" style="align-items:center">
+            <button class="btn primary" onClick=${() => navigate('/import')}><${Icon} n="plus" />Add a book</button>
+            <button class="btn ghost" onClick=${sample}><${Icon} n="wand" />Try the sample book</button>
+          </div>
+        </div>` : html`
+        ${hero && html`<div class="hero" onClick=${startHero} role="button" aria-label="Open now playing">
+          <${Cover} book=${hero} />
+          <div class="col grow" style="justify-content:space-between;min-width:0">
+            <div><div class="kick">${hero.id === p.bookId && playing ? 'Now playing' : heroProg > 0 ? 'Continue listening' : 'Start listening'}</div>
+              <div class="name clamp2">${hero.title}</div><div class="ch ell">${hero.id === p.bookId && p.chTitle ? p.chTitle : hero.author}</div></div>
+            <div><div class="minibar"><i style=${{ width: heroProg * 100 + '%' }}></i></div>
+              <div class="row" style="justify-content:space-between;margin-top:10px"><span style="font-size:12.5px;color:rgba(255,255,255,.75)">${Math.round(heroProg * 100)}% complete</span>
+                <button class="playfab" style="width:48px;height:48px" aria-label=${playing ? 'Pause' : 'Play'} onClick=${async (e) => { e.stopPropagation(); if (hero.id !== p.bookId) await openBook(hero.id); toggle(); }}><${Icon} n=${hero.id === p.bookId && playing ? 'pause' : 'play'} /></button></div></div>
+          </div></div>`}
+        <div class="stat-row">
+          <div class="stat"><b>${fmtDuration(stats.today)}</b><span>Listened today</span></div>
+          <div class="stat"><b>${fmtDuration(stats.week)}</b><span>Last 7 days</span></div>
+          <div class="stat"><b>${books.length}</b><span>${books.length === 1 ? 'Book' : 'Books'}</span></div>
+        </div>
+        ${inProgress.length > 1 && html`<h2 class="sec">Jump back in</h2><div class="hscroll">${inProgress.map((b) => html`<${BookCard} book=${b} />`)}</div>`}
+        <h2 class="sec">Your library<small onClick=${() => navigate('/library')} style="cursor:pointer">See all</small></h2>
+        <div class="hscroll">${books.slice(0, 12).map((b) => html`<${BookCard} book=${b} />`)}</div>`}
+    </div></div>`;
+}
+
+export function BookCard({ book, onOpen }) {
+  const status = useStore(renderState, (s) => s.byBook[book.id]?.phase);
+  return html`<div class="card-book" onClick=${() => (onOpen ? onOpen(book) : navigate('/book/' + book.id))} role="button">
+    <${Cover} book=${book} progress=${book.progress} downloaded=${book.offline} />
+    <div class="name clamp2">${book.title}</div><div class="by ell">${book.author || (book.source === 'pdf' ? 'PDF' : 'EPUB')}</div></div>`;
+}
+
+export function LibraryView() {
+  const { books } = useStore(library);
+  const [q, setQ] = useState(''); const [f, setF] = useState('all'); const [list, setList] = useState(false);
+  const p = useStore(player, (s) => s.bookId);
+  const shown = useMemo(() => books.filter((b) => (!q || (b.title + ' ' + b.author).toLowerCase().includes(q.toLowerCase())) && (f === 'all' || (f === 'progress' && b.progress > 0 && b.progress < 0.995) || (f === 'finished' && (b.progress >= 0.995 || b.finished)) || (f === 'new' && !b.progress) || (f === 'offline' && b.offline))), [books, q, f]);
+  return html`<div class="view scroll ${p ? 'has-mini' : ''}">
+    <div class="page-pad row" style="justify-content:space-between"><h1 class="title">Library</h1>
+      <div class="row gap4"><button class="ibtn ghost" aria-label=${list ? 'Grid view' : 'List view'} onClick=${() => setList(!list)}><${Icon} n=${list ? 'library' : 'list'} /></button><button class="ibtn ghost" aria-label="Add book" onClick=${() => navigate('/import')}><${Icon} n="plus" /></button></div></div>
+    <label class="search"><${Icon} n="search" /><input placeholder="Search your books" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Search library" /></label>
+    <div class="chips" style="margin-top:12px">${[['all', 'All'], ['progress', 'In progress'], ['new', 'Not started'], ['finished', 'Finished'], ['offline', 'Ready offline']].map(([k, l]) => html`<button class="chip ${f === k ? 'on' : ''}" onClick=${() => setF(k)}>${l}</button>`)}</div>
+    <div style="height:14px"></div>
+    ${!shown.length ? html`<div class="dim" style="text-align:center;padding:60px 30px">${books.length ? 'No books match.' : 'Nothing here yet.'}<div style="margin-top:16px"><button class="btn primary" onClick=${() => navigate('/import')}><${Icon} n="plus" />Add a book</button></div></div>` :
+      list ? shown.map((b) => html`<div class="lrow" onClick=${() => navigate('/book/' + b.id)}><${Cover} book=${b} progress=${b.progress} /><div class="grow"><div style="font-weight:650" class="clamp2">${b.title}</div><div class="dim ell" style="font-size:13px">${b.author}</div><div class="faint" style="font-size:12px;margin-top:4px">${b.chapters.filter((c) => c.include).length} chapters · ${Math.round((b.progress || 0) * 100)}%</div></div></div>`)
+      : html`<div class="grid">${shown.map((b) => html`<${BookCard} book=${b} />`)}</div>`}
+  </div>`;
+}
+
+export function ImportView({ query }) {
+  const jobs = useStore(importJobs, (s) => s.jobs);
+  const [over, setOver] = useState(false);
+  const input = useRef();
+  const p = useStore(player, (s) => s.bookId);
+  useEffect(() => { if (query.get('shared')) takeSharedFiles().then((fs) => fs.length && runImport(fs)); }, []);
+  const go = (files) => files.length && runImport(files);
+  return html`<div class="view scroll ${p ? 'has-mini' : ''}"
+      onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); go([...e.dataTransfer.files]); }}>
+    <div class="page-pad"><h1 class="title">Add books</h1><div class="dim">EPUB or text-based PDF. Files never leave your device.</div></div>
+    <div class="dropzone ${over ? 'over' : ''}">
+      <div style="width:64px;height:64px;border-radius:20px;background:rgba(255,179,64,.14);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px"><${Icon} n="download" size="30" /></div>
+      <div style="font-weight:700;font-size:17px">Drop files here</div>
+      <div class="dim" style="margin:4px 0 18px">or choose from Files, Downloads or Google Drive</div>
+      <button class="btn primary" onClick=${() => input.current.click()}><${Icon} n="file" />Choose files</button>
+      <input ref=${input} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden onChange=${(e) => { go([...e.target.files]); e.target.value = ''; }} />
+    </div>
+    ${jobs.map((j) => html`<div class="job fade-in">
+      <div class="row gap12"><div class="grow"><div class="ell" style="font-weight:650">${j.book?.title || j.name}</div><div class="dim" style="font-size:12.5px">${j.phase}</div></div>
+        ${j.state === 'working' && html`<div class="spinner"></div>`}${j.state === 'done' && html`<span class="badge good">Ready</span>`}${j.state === 'error' && html`<span class="badge" style="color:var(--bad)">Failed</span>`}</div>
+      ${j.state === 'working' && html`<div class="prog" style="margin-top:10px"><i style=${{ width: (j.pct ? j.pct * 100 : 12) + '%' }}></i></div>`}
+      ${j.state === 'done' && html`<div style="margin-top:10px;font-size:13.5px"><b>${j.read} chapters</b> will be read. Left out automatically:
+        <div class="found">${j.skipped.length ? j.skipped.map((s) => html`<span class="reason">${s}</span>`) : html`<span class="reason">nothing</span>`}</div>
+        <div class="row gap8" style="margin-top:12px"><button class="btn primary sm" onClick=${() => navigate('/book/' + j.book.id)}>Open book</button><button class="btn sec sm" onClick=${() => navigate('/book/' + j.book.id + '?edit=1')}>Review chapters</button></div></div>`}
+    </div>`)}
+    <div class="gtitle">Where do my books come from?</div>
+    <div class="group">
+      <div class="opt"><div class="l"><b>Files, Downloads & Drive</b><span>Any DRM-free .epub or .pdf. Android's picker includes Google Drive.</span></div></div>
+      <div class="opt"><div class="l"><b>Share to Murmur</b><span>Install the app, then use “Share” from a file manager or browser and pick Murmur.</span></div></div>
+      <div class="opt"><div class="l"><b>Google Play Books</b><span>Books you uploaded yourself can be exported from Play Books and added here. Purchased books are DRM-locked and can't be read by any app.</span></div></div>
+    </div>
+  </div>`;
+}

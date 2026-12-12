@@ -1,0 +1,108 @@
+// Main-thread TTS manager: one synthesis in flight, priority queue, cancellation, speed telemetry.
+import { createStore } from '../store.js';
+import { SR, trimSilence, normalize } from '../audio.js';
+
+export const PRIO = { NOW: 0, SOON: 1, BACKGROUND: 2 };
+export const engineState = createStore({ status: 'idle', progress: 0, device: null, dtype: null, message: '', rtf: 0, threads: 0, isolated: false, fellBack: '' });
+
+let worker = null, loadPromise = null, loadedKey = '';
+let seq = 0;
+const pending = new Map();   // id -> {resolve,reject,tag,startedAt,chars}
+const queue = [];            // [{prio, seq, job}]
+let busy = false;
+let mockMode = false;
+
+export const isMock = () => mockMode || new URLSearchParams(location.search).get('engine') === 'mock';
+
+function mockSynth(text, speed) {
+  const words = (text.match(/\S+/g) || []).length;
+  const dur = Math.max(0.4, (words * 0.34) / speed);
+  const n = Math.floor(dur * SR), x = new Float32Array(n);
+  let ph = 0;
+  for (let i = 0; i < n; i++) {
+    const t = i / SR, syl = Math.max(0, Math.sin(2 * Math.PI * 3.6 * t)) ** 0.7;
+    const f = 130 + 25 * Math.sin(2 * Math.PI * 0.7 * t);
+    ph += (2 * Math.PI * f) / SR;
+    const env = Math.min(1, t * 40) * Math.min(1, (dur - t) * 40);
+    x[i] = 0.35 * env * syl * (Math.sin(ph) + 0.5 * Math.sin(2 * ph) + 0.25 * Math.sin(3 * ph)) / 1.6;
+  }
+  return x;
+}
+
+export async function loadEngine(s) {
+  const key = `${s.engine}|${s.device}|${s.quality}`;
+  if (isMock()) { mockMode = true; engineState.set({ status: 'ready', progress: 1, device: 'mock', dtype: 'mock', message: 'Demo voice (no model)' }); return; }
+  if (s.engine !== 'kokoro') return;
+  if (loadPromise && loadedKey === key) return loadPromise;
+  if (worker) { worker.terminate(); worker = null; }
+  loadedKey = key;
+  engineState.set({ status: 'loading', progress: 0, message: 'Preparing voice engine…', fellBack: '' });
+  const base = new URL('ort/', document.baseURI).href;
+  worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  loadPromise = new Promise((resolve, reject) => {
+    worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.t === 'progress') {
+        if (m.total) engineState.set({ progress: m.loaded / m.total, message: `Downloading voice model… ${Math.round((m.loaded / m.total) * 100)}%` });
+      } else if (m.t === 'ready') {
+        engineState.set({ status: 'ready', progress: 1, device: m.device, dtype: m.dtype, message: '', threads: m.threads, isolated: m.isolated, fellBack: m.fellBack || '' });
+        resolve(); pump();
+      } else if (m.t === 'error') {
+        engineState.set({ status: 'error', message: m.message });
+        loadPromise = null; reject(new Error(m.message));
+      } else if (m.t === 'audio' || m.t === 'fail') {
+        const p = pending.get(m.id); if (!p) return;
+        pending.delete(m.id);
+        busy = false;
+        if (m.t === 'audio') {
+          const secs = m.pcm.length / m.sr, wall = (performance.now() - p.startedAt) / 1000;
+          const r = secs / Math.max(0.001, wall), cur = engineState.get().rtf;
+          engineState.set({ rtf: cur ? cur * 0.8 + r * 0.2 : r });
+          p.resolve(m.pcm);
+        } else p.reject(new Error(m.message));
+        pump();
+      }
+    };
+    worker.onerror = (e) => { engineState.set({ status: 'error', message: e.message || 'Worker crashed' }); loadPromise = null; reject(e); };
+    worker.postMessage({ t: 'init', ortBase: base, device: s.device, dtype: s.quality });
+  });
+  return loadPromise;
+}
+
+function pump() {
+  if (busy) return;
+  if (!isMock() && engineState.get().status !== 'ready') return;
+  if (!queue.length) return;
+  queue.sort((a, b) => a.prio - b.prio || a.seq - b.seq);
+  const { job } = queue.shift();
+  busy = true;
+  job.startedAt = performance.now();
+  if (isMock()) {
+    setTimeout(() => {
+      const pcm = mockSynth(job.text, job.speed);
+      busy = false;
+      const secs = pcm.length / SR, wall = (performance.now() - job.startedAt) / 1000;
+      engineState.set({ rtf: Math.min(40, secs / Math.max(0.001, wall)) });
+      job.resolve(pcm); pump();
+    }, 25);
+    return;
+  }
+  pending.set(job.id, job);
+  worker.postMessage({ t: 'gen', id: job.id, text: job.text, voice: job.voice, speed: job.speed });
+}
+
+/** Returns Float32Array (trimmed + loudness-normalised, 24 kHz mono). */
+export function synth(text, { voice, pace = 1, prio = PRIO.SOON, tag = '' } = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    const job = { id, text, voice, speed: Math.min(2, Math.max(0.5, pace)), tag, resolve: (pcm) => resolve(normalize(trimSilence(pcm, SR))), reject };
+    queue.push({ prio, seq: id, job });
+    pump();
+  });
+}
+/** Promote or drop queued work. */
+export function cancelTag(tag) {
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].job.tag === tag) { queue[i].job.reject(new Error('cancelled')); queue.splice(i, 1); }
+}
+export function bump(tag, prio) { queue.forEach((q) => { if (q.job.tag === tag) q.prio = prio; }); }
+export const queueLength = () => queue.length + (busy ? 1 : 0);

@@ -1,0 +1,34 @@
+{
+  "name": "murmur",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Murmur — local, private audiobook studio. Turn any EPUB or PDF into an audiobook with on-device AI voices.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "node scripts/prepare.mjs && vite build",
+    "preview": "vite preview --host",
+    "test": "node --test tests/*.test.js",
+    "icons": "node scripts/icons.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/literata": "^5.2.8",
+    "@huggingface/transformers": "^3.8.1",
+    "htm": "^3.1.1",
+    "jszip": "^3.10.1",
+    "kokoro-js": "^1.2.1",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^10.29.0"
+  },
+  "devDependencies": {
+    "linkedom": "*",
+    "pdf-lib": "*",
+    "sharp": "*",
+    "vite": "*",
+    "vite-plugin-pwa": "*",
+    "workbox-core": "*",
+    "workbox-precaching": "*",
+    "workbox-routing": "*"
+  }
+}

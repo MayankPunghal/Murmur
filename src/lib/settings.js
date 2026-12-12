@@ -1,0 +1,75 @@
+import { createStore } from './store.js';
+
+export const VOICES = {
+  af_heart: ['Heart', 'US', 'F', 'A', 'Warm, expressive, the best all-rounder'],
+  af_bella: ['Bella', 'US', 'F', 'A-', 'Rich and cinematic'],
+  af_nicole: ['Nicole', 'US', 'F', 'B-', 'Soft, ASMR-like, intimate'],
+  af_aoede: ['Aoede', 'US', 'F', 'C+', 'Smooth and melodic'],
+  af_kore: ['Kore', 'US', 'F', 'C+', 'Clear and bright'],
+  af_sarah: ['Sarah', 'US', 'F', 'C+', 'Friendly and natural'],
+  af_alloy: ['Alloy', 'US', 'F', 'C', 'Neutral and steady'],
+  af_nova: ['Nova', 'US', 'F', 'C', 'Crisp, modern'],
+  af_sky: ['Sky', 'US', 'F', 'C-', 'Light and airy'],
+  af_jessica: ['Jessica', 'US', 'F', 'D', 'Casual'],
+  af_river: ['River', 'US', 'F', 'D', 'Calm'],
+  am_michael: ['Michael', 'US', 'M', 'C+', 'Grounded, classic narrator'],
+  am_fenrir: ['Fenrir', 'US', 'M', 'C+', 'Deep and dramatic'],
+  am_puck: ['Puck', 'US', 'M', 'C+', 'Lively, playful'],
+  am_echo: ['Echo', 'US', 'M', 'D', 'Resonant'],
+  am_eric: ['Eric', 'US', 'M', 'D', 'Even-toned'],
+  am_liam: ['Liam', 'US', 'M', 'D', 'Young, friendly'],
+  am_onyx: ['Onyx', 'US', 'M', 'D', 'Low and smooth'],
+  am_adam: ['Adam', 'US', 'M', 'F+', 'Plain'],
+  am_santa: ['Santa', 'US', 'M', 'D-', 'Jolly (novelty)'],
+  bf_emma: ['Emma', 'UK', 'F', 'B-', 'Polished British narrator'],
+  bf_isabella: ['Isabella', 'UK', 'F', 'C', 'Elegant British'],
+  bf_alice: ['Alice', 'UK', 'F', 'D', 'Bright British'],
+  bf_lily: ['Lily', 'UK', 'F', 'D', 'Gentle British'],
+  bm_george: ['George', 'UK', 'M', 'C', 'Classic British audiobook voice'],
+  bm_fable: ['Fable', 'UK', 'M', 'C', 'Storyteller'],
+  bm_lewis: ['Lewis', 'UK', 'M', 'D+', 'Measured British'],
+  bm_daniel: ['Daniel', 'UK', 'M', 'D', 'Warm British'],
+};
+
+export const PRESETS = {
+  narrator: { label: 'Narrator', blurb: 'Balanced audiobook delivery', pace: 1.0, pauses: { sentence: 0.28, paragraph: 0.75, heading: 1.1, chapter: 2.0 }, warmth: 1, presence: 1, pitch: 0 },
+  calm: { label: 'Calm', blurb: 'Slower, softer, longer pauses', pace: 0.9, pauses: { sentence: 0.4, paragraph: 1.0, heading: 1.4, chapter: 2.6 }, warmth: 3, presence: -1, pitch: -1 },
+  brisk: { label: 'Brisk', blurb: 'Tight and energetic', pace: 1.12, pauses: { sentence: 0.16, paragraph: 0.45, heading: 0.8, chapter: 1.4 }, warmth: 0, presence: 2, pitch: 0 },
+  dramatic: { label: 'Dramatic', blurb: 'Weighty beats, deeper tone', pace: 0.95, pauses: { sentence: 0.34, paragraph: 0.95, heading: 1.3, chapter: 2.4 }, warmth: 2, presence: 1, pitch: -2 },
+  study: { label: 'Study', blurb: 'Crisp and clear, no drama', pace: 1.0, pauses: { sentence: 0.3, paragraph: 0.6, heading: 0.9, chapter: 1.5 }, warmth: -1, presence: 3, pitch: 0 },
+};
+
+export const DEFAULTS = {
+  engine: 'kokoro',          // 'kokoro' | 'system' | 'mock'
+  quality: 'q8',             // q8 (92MB) | fp16 | fp32
+  device: 'wasm',            // wasm | webgpu
+  voice: 'af_heart',
+  dialogue: false, dialogueVoice: 'am_michael',
+  preset: 'narrator',
+  pace: 1.0,                 // synthesis pace (baked into cached audio)
+  speed: 1.0,                // playback speed (WSOLA, instant)
+  pitch: 0,                  // semitones
+  warmth: 1, presence: 1,    // EQ dB
+  pauses: { sentence: 0.28, paragraph: 0.75, heading: 1.1, chapter: 2.0 },
+  announceTitle: true, announceChapters: true,
+  renderAhead: 'chapters',   // off | chapters | book
+  skipFront: true, skipBack: true,
+  dict: [],                  // [{from,to,cs,whole}]
+  skipSeconds: [15, 30],
+  sleepDefault: 30,
+  haptics: true,
+};
+const KEY = 'murmur.settings.v1';
+function load() {
+  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
+}
+export const settings = createStore(load());
+settings.subscribe((s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} });
+export const setSetting = (patch) => settings.set(patch);
+export function applyPreset(id) {
+  const p = PRESETS[id];
+  if (p) settings.set({ preset: id, pace: p.pace, pauses: { ...p.pauses }, warmth: p.warmth, presence: p.presence, pitch: p.pitch });
+}
+/** Settings that change the *cached* audio (everything else applies instantly). */
+export const renderSig = (s = settings.get()) => `${s.engine}|${s.quality}|${s.voice}|${s.dialogue ? s.dialogueVoice : '-'}|${s.pace}`;
+export const dictVersion = (s = settings.get()) => (s.dict || []).map((d) => `${d.from}>${d.to}`).join(';');
