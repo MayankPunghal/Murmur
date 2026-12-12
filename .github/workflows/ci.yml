@@ -1,0 +1,25 @@
+name: CI
+# Runs on every pull request and every feature branch push: unit tests plus a production build check.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Unit tests (parsers, text engine, audio DSP)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Check the PWA output
+        run: |
+          for f in dist/index.html dist/sw.js dist/manifest.webmanifest dist/ort/ort-wasm-simd-threaded.jsep.wasm dist/icons/icon-512.png; do
+            [ -s "$f" ] || { echo "::error::missing $f in build output"; exit 1; }
+          done
+          echo "PWA output OK ($(du -sh dist | cut -f1))"

@@ -8,6 +8,7 @@ export default defineConfig({
   server: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' } },
   preview: { headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' } },
   esbuild: { legalComments: 'none' },
+  define: { __APP_VERSION__: JSON.stringify(process.env.VITE_APP_VERSION || 'dev') },
   plugins: [
     VitePWA({
       strategies: 'injectManifest',

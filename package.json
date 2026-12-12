@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Murmur — local, private audiobook studio. Turn any EPUB or PDF into an audiobook with on-device AI voices.",
+  "description": "Murmur \u2014 local, private audiobook studio. Turn any EPUB or PDF into an audiobook with on-device AI voices.",
   "scripts": {
     "dev": "vite --host",
     "build": "node scripts/prepare.mjs && vite build",
     "preview": "vite preview --host",
     "test": "node --test tests/*.test.js",
-    "icons": "node scripts/icons.mjs"
+    "icons": "node scripts/icons.mjs",
+    "postinstall": "node scripts/prepare.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

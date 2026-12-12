@@ -79,6 +79,6 @@ export function SettingsView() {
 
     <div class="gtitle">Privacy</div>
     <div class="group"><div class="opt"><span style="color:var(--good)"><${Icon} n="shield" size="24" /></span><div class="l"><b>100% on-device</b><span>Books, voices and audio stay on this phone. The only network request is the one-time voice model download. No accounts, no analytics.</span></div></div></div>
-    <div style="height:24px"></div>
+    <div class="faint" style="text-align:center;font-size:12px;margin:8px 0 28px">Murmur ${typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev'} · MIT</div>
   </div>`;
 }
