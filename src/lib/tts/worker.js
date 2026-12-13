@@ -6,11 +6,11 @@ let tts = null;
 const post = (m, tr) => self.postMessage(m, tr || []);
 const L = (msg, d) => post({ t: 'log', msg, d });
 
-async function init({ ortBase, device, dtype }) {
+async function init({ ortBase, device, dtype, threads }) {
   env.allowLocalModels = false;
   env.useBrowserCache = true;
   env.backends.onnx.wasm.wasmPaths = ortBase;
-  env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (self.navigator.hardwareConcurrency || 4) - 1)) : 1;
+  env.backends.onnx.wasm.numThreads = threads || (self.crossOriginIsolated ? Math.max(1, Math.min(4, (self.navigator.hardwareConcurrency || 4) - 1)) : 1);
   const files = new Map();
   const progress_callback = (p) => {
     if (p.status === 'progress' && p.total) { files.set(p.file, { loaded: p.loaded, total: p.total }); let l = 0, t = 0; files.forEach((v) => { l += v.loaded; t += v.total; }); post({ t: 'progress', loaded: l, total: t, file: p.file }); }

@@ -4,7 +4,7 @@ import { buildSegments, segSig } from './text.js';
 import { settings, dictVersion } from './settings.js';
 import { getBook, getParas, includedChapters, firstIncluded } from './library.js';
 import { log } from './log.js';
-import { synth, loadEngine, PRIO, engineState, isMock, cancelTag, probe, stats as engStats } from './tts/engine.js';
+import { synth, synthCpu, pickLane, cpuLaneSize, loadEngine, PRIO, engineState, isMock, cancelTag, probe, stats as engStats } from './tts/engine.js';
 import { SR, toInt16, fromInt16 } from './audio.js';
 import { createStore } from './store.js';
 import { hash } from './util.js';
@@ -78,10 +78,12 @@ export function ensureSeg(plan, i, prio = PRIO.SOON, tag = '') {
   const job = (async () => {
     const stored = !Number.isNaN(plan.durs[i]) ? await db.getAudio(key) : null;
     if (stored) { const pcm = fromInt16(new Int16Array(stored)); remember(key, pcm); return pcm; }
-    await engineReady();
     const s = settings.get();
     const seg = plan.segs[i];
-    const pcm = await synth(seg.say, { voice: voiceFor(seg, s), pace: s.pace * (seg.head ? 0.96 : 1), prio, tag });
+    const lane = pickLane();
+    if (lane === 'gpu') await engineReady();
+    const opts = { voice: voiceFor(seg, s), pace: s.pace * (seg.head ? 0.96 : 1), prio, tag };
+    const pcm = lane === 'cpu' ? await synthCpu(seg.say, opts) : await synth(seg.say, opts);
     const d = pcm.length / SR;
     await db.putAudio(key, toInt16(pcm).buffer, d);
     if (Number.isNaN(plan.durs[i])) plan.have++;
@@ -127,6 +129,15 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
     let estLeft = 0; plans.forEach((p, k) => p.segs.forEach((sg, i) => { if (!isRendered(p, i) && !(k === 0 && i < fromSeg)) estLeft += estOf(sg); }));
     const estTotal = estLeft; let audioDone = 0;
     const g0 = { ...engStats };
+    const running = new Set();
+    const report = (k) => {
+      if (doneSegs % 25 === 0) { const el = (Date.now() - t0) / 1000; log('render', 'progress', { done: doneSegs, of: totalSegs, ch: list[k], lane: pickLane(), overall: +(audioDone / el).toFixed(2), genRtf: +(engineState.get().rtf || 0).toFixed(2), wallSec: Math.round(el), engineGenSec: Math.round((engStats.genMs - g0.genMs) / 1000), restSec: Math.round((engStats.restMs - g0.restMs) / 1000) }); }
+      if (doneSegs % 3 === 0 || doneSegs === totalSegs) {
+        const el = (Date.now() - t0) / 1000;
+        const overall = el > 0 ? audioDone / el : 0;
+        setJob(bookId, { segDone: doneSegs, overall, eta: overall > 0 ? Math.max(0, estLeft) / overall : 0, ch: list[k] });
+      }
+    };
     try {
       for (let k = 0; k < plans.length && !job.cancel; k++) {
         const p = plans[k];
@@ -135,15 +146,13 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
           // never compete with playback: wait while the voice is speaking (the player prepares what it needs itself)
           while (probe.playing() && !job.cancel) await new Promise((r) => setTimeout(r, 500));
           if (job.cancel) break;
-          await ensureSeg(p, i, PRIO.BACKGROUND, tag);
-          doneSegs++; audioDone += plan_dur(p, i); estLeft -= estOf(p.segs[i]);
-          if (doneSegs % 25 === 0) { const el = (Date.now() - t0) / 1000; log('render', 'progress', { done: doneSegs, of: totalSegs, ch: list[k], overall: +(audioDone / el).toFixed(2), genRtf: +(engineState.get().rtf || 0).toFixed(2), wallSec: Math.round(el), engineGenSec: Math.round((engStats.genMs - g0.genMs) / 1000), restSec: Math.round((engStats.restMs - g0.restMs) / 1000) }); }
-          if (doneSegs % 3 === 0 || doneSegs === totalSegs) {
-            const el = (Date.now() - t0) / 1000;
-            const overall = el > 0 ? audioDone / el : 0;   // seconds of audio produced per second of wall time, including rests
-            setJob(bookId, { segDone: doneSegs, overall, eta: overall > 0 ? Math.max(0, estLeft) / overall : 0, ch: list[k] });
-          }
+          const width = pickLane() === 'cpu' ? cpuLaneSize() : 1;
+          const ii = i;
+          const pr = ensureSeg(p, ii, PRIO.BACKGROUND, tag).then(() => { doneSegs++; audioDone += plan_dur(p, ii); estLeft -= estOf(p.segs[ii]); report(k); });
+          running.add(pr); pr.then(() => running.delete(pr), () => running.delete(pr));
+          if (running.size >= width) await Promise.race([...running]);
         }
+        await Promise.all([...running]);
         setJob(bookId, { chDone: k + 1 });
       }
       await measureChapters(bookId);

@@ -91,6 +91,7 @@ export async function loadEngine(s) {
           stats.genMs += wall * 1000; stats.jobs++;
           const r = secs / Math.max(0.001, wall), cur = engineState.get().rtf;
           engineState.set({ rtf: cur ? cur * 0.8 + r * 0.2 : r });
+          if (wall > 12) gpuTroubleAt = performance.now();
           if (wall > 12) log('engine', 'slow sentence', { sec: +wall.toFixed(1), chars: p.text.length, audio: +secs.toFixed(1) });
           p.resolve(m.pcm);
           // The GPU backend hangs now and then on long runs; a fresh worker costs ~4 s (shaders are cached), a hang costs 25 s.
@@ -136,6 +137,7 @@ export function retryGpu() {
 
 /** Stop the voice engine and free its memory (used before deleting the model). */
 export function unloadEngine() {
+  cpuStop();
   if (worker) { worker.terminate(); worker = null; }
   loadPromise = null; loadedKey = '';
   for (const p of pending.values()) p.reject(new Error('Voice engine unloaded'));
@@ -168,7 +170,7 @@ function pump() {
   }
   pending.set(job.id, job);
   clearTimeout(job.wd);
-  job.wd = setTimeout(() => { log('engine', 'sentence took over 25 s, restarting the voice engine', { chars: job.text.length }); restartEngine(); }, 25000);
+  job.wd = setTimeout(() => { gpuTroubleAt = performance.now(); log('engine', 'sentence took over 25 s, restarting the voice engine', { chars: job.text.length }); restartEngine(); }, 25000);
   worker.postMessage({ t: 'gen', id: job.id, text: job.text, voice: job.voice, speed: job.speed });
 }
 
@@ -188,3 +190,73 @@ export function cancelTag(tag) {
 }
 export function bump(tag, prio) { queue.forEach((q) => { if (q.job.tag === tag) q.prio = prio; }); }
 export const queueLength = () => queue.length + (busy ? 1 : 0);
+
+// ---- CPU lane: several single-thread WASM workers in parallel.
+// The GPU is only reliable while Murmur is on screen; Android starves it (sentences take a minute, startup ten) once the app is in the
+// background or the phone is hot. Sentences are independent, so a few CPU workers working side by side keep going regardless.
+let gpuTroubleAt = -1e9;
+export const gpuTrouble = () => performance.now() - gpuTroubleAt < 600000;
+/** Which lane should the next sentence use? */
+export function pickLane() {
+  if (isMock()) return 'gpu';
+  const s = lastSettings || {};
+  if (s.engine !== 'kokoro') return 'gpu';
+  if (s.device === 'wasm') return 'cpu';
+  return document.visibilityState === 'hidden' || gpuTrouble() ? 'cpu' : 'gpu';
+}
+export const cpuLaneSize = () => Math.max(1, Math.min(3, Math.floor(((navigator.hardwareConcurrency || 4) - 2) / 2)));
+const cpu = { slots: [], queue: [], idle: null };
+function cpuSlot() {
+  const sl = { worker: null, ready: null, job: null };
+  const base = new URL('ort/', document.baseURI).href;
+  sl.worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+  sl.ready = new Promise((resolve, reject) => {
+    sl.worker.onmessage = (ev) => {
+      const m = ev.data;
+      if (m.t === 'ready') { log('cpu', 'worker ready', { threads: m.threads }); resolve(); cpuPump(); }
+      else if (m.t === 'error') { log('cpu', 'worker failed', m.message); reject(new Error(m.message)); }
+      else if (m.t === 'audio' || m.t === 'fail') {
+        const j = sl.job; sl.job = null; if (!j) return;
+        clearTimeout(j.wd);
+        if (m.t === 'audio') {
+          const secs = m.pcm.length / m.sr, wall = (performance.now() - j.t0) / 1000;
+          stats.genMs += wall * 1000; stats.jobs++;
+          if (wall > 25) log('cpu', 'slow sentence', { sec: +wall.toFixed(1), chars: j.text.length });
+          j.resolve(m.pcm);
+        } else j.reject(new Error(m.message));
+        cpuPump();
+      }
+    };
+    sl.worker.onerror = (e) => reject(e);
+  });
+  sl.ready.catch(() => {});
+  sl.worker.postMessage({ t: 'init', ortBase: base, device: 'wasm', dtype: 'q8', threads: 1 });
+  return sl;
+}
+function cpuPump() {
+  clearTimeout(cpu.idle); cpu.idle = setTimeout(cpuStop, 180000);
+  while (cpu.queue.length) {
+    const free = cpu.slots.find((x) => !x.job && x.isReady);
+    if (!free) break;
+    const j = cpu.queue.shift();
+    free.job = j; j.t0 = performance.now();
+    j.wd = setTimeout(() => { log('cpu', 'sentence took over 120 s, restarting a CPU worker'); const k = cpu.slots.indexOf(free); free.worker.terminate(); cpu.slots.splice(k, 1); const jb = free.job; free.job = null; cpu.queue.unshift(jb); cpuEnsure(); }, 120000);
+    free.worker.postMessage({ t: 'gen', id: j.id, text: j.text, voice: j.voice, speed: j.speed });
+  }
+}
+function cpuEnsure() {
+  const n = cpuLaneSize();
+  while (cpu.slots.length < n) { const sl = cpuSlot(); cpu.slots.push(sl); sl.ready.then(() => { sl.isReady = true; cpuPump(); }).catch(() => { const k = cpu.slots.indexOf(sl); if (k >= 0) cpu.slots.splice(k, 1); }); }
+}
+export function cpuStop() {
+  clearTimeout(cpu.idle);
+  cpu.slots.forEach((x) => x.worker.terminate()); cpu.slots = [];
+  const q = cpu.queue.splice(0); q.forEach((j) => j.reject(new Error('cancelled')));
+}
+/** Same contract as synth(), but runs on the CPU pool. */
+export function synthCpu(text, { voice, pace = 1 } = {}) {
+  return new Promise((resolve, reject) => {
+    cpu.queue.push({ id: ++seq, text, voice, speed: Math.min(2, Math.max(0.5, pace)), resolve: (pcm) => resolve(normalize(trimSilence(pcm, SR))), reject });
+    cpuEnsure(); cpuPump();
+  });
+}
