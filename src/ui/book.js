@@ -83,7 +83,7 @@ export function BookView({ id, query }) {
     <div class="page-pad" style="margin:10px 0 4px">
       <div class="row" style="justify-content:space-between;font-size:12.5px;color:var(--dim)">
         <span>${running ? `Rendering audio… ${job.overall ? job.overall.toFixed(1) + '× real-time · ' : ''}${job.eta ? (job.eta < 60 ? 'under a minute' : '~' + fmtDuration(job.eta)) + ' left' : ''}` : pct >= 0.999 ? 'Ready to play offline, instantly' : pct > 0 ? `${Math.round(pct * 100)}% pre-rendered` : 'Not pre-rendered — plays live with a short warm-up'}</span>
-        <span>${bytes ? fmtBytes(bytes) : ''}</span></div>
+        <span style="white-space:nowrap;flex:none;margin-left:12px">${bytes ? fmtBytes(bytes) : ''}</span></div>
       <div class="prog" style="margin-top:6px"><i style=${{ width: (running && job.segTotal ? (job.segDone / job.segTotal) * 100 : pct * 100) + '%' }}></i></div>
       ${running && html`<button class="btn sec sm" style="margin-top:12px;width:100%" onClick=${() => startFocus(id)}>Dim screen while it renders</button>`}
       ${job?.error && html`<div style="color:var(--bad);font-size:12.5px;margin-top:6px">${job.error}</div>`}

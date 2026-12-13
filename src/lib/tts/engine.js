@@ -202,7 +202,7 @@ export function pickLane() {
   const s = lastSettings || {};
   if (s.engine !== 'kokoro') return 'gpu';
   if (s.device === 'wasm') return 'cpu';
-  return document.visibilityState === 'hidden' || gpuTrouble() ? 'cpu' : 'gpu';
+  return 'gpu';   // measured on the phone: the CPU pool was ~10x slower than the GPU, so it is only used when chosen in Settings
 }
 export const cpuLaneSize = () => Math.max(1, Math.min(3, Math.floor(((navigator.hardwareConcurrency || 4) - 2) / 2)));
 const cpu = { slots: [], queue: [], idle: null };
