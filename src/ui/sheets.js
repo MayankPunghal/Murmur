@@ -17,7 +17,7 @@ import * as db from '../lib/db.js';
 export function VoicesSheet({ target = 'voice' }) {
   const s = useStore(settings);
   const e = useStore(engineState);
-  const [tab, setTab] = useState('all'); const [busy, setBusy] = useState(null);
+  const [tab, setTab] = useState('all'); const [busy, setBusy] = useState(null); const [prog, setProg] = useState(null);
   const cur = s[target];
   const pk = useStore(pack);
   const [dl, setDl] = useState(null);
@@ -34,18 +34,18 @@ export function VoicesSheet({ target = 'voice' }) {
   const preview = async (id, ev) => {
     ev.stopPropagation();
     if (busy === id) { stopPreview(); setBusy(null); return; }
-    setBusy(id);
-    try { await previewVoice(id); } catch (err) { if (err.message !== 'cancelled') toast(err.message || 'Preview failed'); }
-    setBusy((b) => (b === id ? null : b));
+    setBusy(id); setProg({ label: 'Starting…', pct: 0 });
+    try { await previewVoice(id, undefined, (p) => setProg(p)); } catch (err) { if (err.message !== 'cancelled') toast(err.message || 'Preview failed'); }
+    setBusy((b) => (b === id ? null : b)); setProg(null); refreshPack();
   };
   const list = Object.entries(VOICES).filter(([, v]) => tab === 'all' || (tab === 'f' ? v[2] === 'F' : tab === 'm' ? v[2] === 'M' : v[1] === tab.toUpperCase()));
   return html`<${Sheet} title=${target === 'voice' ? 'Narrator' : 'Dialogue voice'} onClose=${closeOverlay} full>
     <div class="seg">${[['all', 'All'], ['us', 'American'], ['uk', 'British'], ['f', 'Female'], ['m', 'Male']].map(([k, l]) => html`<button class=${tab === k ? 'on' : ''} onClick=${() => setTab(k)}>${l}</button>`)}</div>
     ${e.status !== 'ready' && !isMock() && html`<div class="page-pad dim" style="font-size:12.5px;margin:4px 0 8px">Previews need the voice engine. It loads the first time you tap ▶.</div>`}
     ${list.map(([id, v]) => html`<div class="opt ${cur === id ? 'on' : ''}" role="button" onClick=${() => pick(id)}>
-      <${Avatar} id=${id} /><div class="l"><b>${v[0]} <span class="badge" style="margin-left:4px">${v[1]} ${v[2]}</span> ${v[3] <= 'B' && html`<span class="badge good" style="margin-left:4px">Top quality</span>`}</b><span>${v[4]}</span></div>
+      <${Avatar} id=${id} /><div class="l"><b>${v[0]} <span class="badge" style="margin-left:4px">${v[1]} ${v[2]}</span> ${v[3] <= 'B' && html`<span class="badge good" style="margin-left:4px">Top quality</span>`}</b><span>${busy === id && prog ? (prog.label === "Playing" ? "Playing…" : `${prog.label} ${Math.round(prog.pct * 100)}%`) : v[4]}</span></div>
       <button class="ibtn sm" style=${'background:var(--card3);' + (pk.voices[id] ? 'color:var(--good)' : '')} aria-label=${(pk.voices[id] ? 'Delete ' : 'Download ') + v[0]} onClick=${(ev) => toggleFile(id, ev)}>${dl === id ? html`<div class="spinner" style="width:16px;height:16px;border-width:2px"></div>` : html`<${Icon} n=${pk.voices[id] ? 'trash' : 'download'} />`}</button>
-      <button class="ibtn sm" style="background:var(--card3)" aria-label=${'Preview ' + v[0]} onClick=${(ev) => preview(id, ev)}>${busy === id ? html`<div class="spinner" style="width:16px;height:16px;border-width:2px"></div>` : html`<${Icon} n="play" />`}</button>
+      <button class="ibtn sm" style="background:var(--card3)" aria-label=${'Preview ' + v[0]} onClick=${(ev) => preview(id, ev)}>${busy === id ? (prog?.label === 'Playing' ? html`<${Icon} n="pause" />` : html`<span style="font-size:11px;font-weight:750;font-variant-numeric:tabular-nums">${Math.round((prog?.pct || 0) * 100)}%</span>`) : html`<${Icon} n="play" />`}</button>
       <div class="rad"></div></div>`)}
   </${Sheet}>`;
 }

@@ -186,11 +186,25 @@ export async function measureChapters(bookId) {
 
 /** Speak a short sample with a voice (used by the voice picker). */
 let previewCtx, previewSrc;
-export async function previewVoice(voice, text = 'It was a bright cold day in April, and the clocks were striking thirteen.') {
+export async function previewVoice(voice, text = 'It was a bright cold day in April, and the clocks were striking thirteen.', onStatus = () => {}) {
   const { synth: syn, PRIO: P } = await import('./tts/engine.js');
-  await engineReady();
+  const { hasVoice, downloadVoiceWithProgress } = await import('./voicepack.js');
   const s = settings.get();
-  const pcm = await syn(text, { voice, pace: s.pace, prio: P.NOW, tag: 'preview' });
+  if (!isMock() && engineState.get().status !== 'ready') {
+    const off = engineState.subscribe((e) => onStatus({ label: e.message || 'Starting voice engine…', pct: e.progress || 0 }));
+    try { await engineReady(); } finally { off?.(); }
+  }
+  if (!isMock() && !(await hasVoice(voice))) {
+    onStatus({ label: 'Downloading voice…', pct: 0 });
+    await downloadVoiceWithProgress(voice, (pct) => onStatus({ label: 'Downloading voice…', pct }));
+  }
+  // generation time is predictable from the measured speed, so show an estimate that fills as it runs
+  const audioSec = text.length / 15, rtf = Math.max(0.5, engineState.get().rtf || 1.5), est = (audioSec / rtf) * 1000 + 600, t0 = Date.now();
+  const tick = setInterval(() => onStatus({ label: 'Generating…', pct: Math.min(0.95, (Date.now() - t0) / est) }), 120);
+  onStatus({ label: 'Generating…', pct: 0 });
+  let pcm;
+  try { pcm = await syn(text, { voice, pace: s.pace, prio: P.NOW, tag: 'preview' }); } finally { clearInterval(tick); }
+  onStatus({ label: 'Playing', pct: 1 });
   previewCtx ||= new AudioContext({ sampleRate: SR });
   await previewCtx.resume();
   try { previewSrc?.stop(); } catch {}

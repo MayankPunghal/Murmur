@@ -18,10 +18,25 @@ export async function packStatus() {
   try {
     const vc = await caches.open('kokoro-voices');
     for (const id of Object.keys(VOICES)) { const r = await vc.match(voiceUrl(id)); if (r) voices[id] = await sizeOf(r); }
-    const mc = await caches.open('transformers-cache');
-    for (const req of await mc.keys()) if (isModelUrl(req.url)) { const r = await mc.match(req); if (r) modelBytes += await sizeOf(r); }
+    for (const name of await caches.keys()) {
+      const c = await caches.open(name);
+      for (const req of await c.keys()) if (isModelUrl(req.url) && !req.url.includes('/voices/')) { const r = await c.match(req); if (r) modelBytes += await sizeOf(r); }
+    }
   } catch {}
   return { voices, modelBytes, voiceBytes: Object.values(voices).reduce((a, b) => a + b, 0) };
+}
+
+export async function hasVoice(id) { try { return !!(await (await caches.open('kokoro-voices')).match(voiceUrl(id))); } catch { return false; } }
+
+/** Download one voice and report 0..1 as bytes arrive. */
+export async function downloadVoiceWithProgress(id, onPct = () => {}) {
+  const r = await fetch(voiceUrl(id));
+  if (!r.ok) throw new Error(`Could not download ${VOICES[id]?.[0] || id} (HTTP ${r.status})`);
+  const total = Number(r.headers.get('content-length')) || 0;
+  const reader = r.clone().body?.getReader();
+  if (reader && total) { let got = 0; for (;;) { const { done, value } = await reader.read(); if (done) break; got += value.length; onPct(Math.min(1, got / total)); } }
+  await (await caches.open('kokoro-voices')).put(voiceUrl(id), r);
+  onPct(1);
 }
 
 /** Download voices one at a time so each shows up as soon as it is ready. */

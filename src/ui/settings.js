@@ -27,6 +27,7 @@ export function SettingsView() {
   const pk = useStore(pack);
   const [dl, setDl] = useState(null);
   useEffect(() => { refreshPack(); }, [e.status]);
+  const modelSize = pk.modelBytes > 1e6 ? fmtBytes(pk.modelBytes) : { q8: '≈92 MB', fp16: '≈163 MB', fp32: '≈326 MB' }[e.dtype || (s.device === 'webgpu' && s.quality === 'q8' ? 'fp32' : s.quality)] || 'Demo';
   const nVoices = Object.keys(VOICES).length, have = Object.keys(pk.voices).length;
   const getAll = async () => { setDl({ done: 0, total: nVoices - have }); try { await downloadVoices(Object.keys(VOICES).filter((i) => !pk.voices[i]), (done, total) => setDl({ done, total })); toast('Voices downloaded'); } catch (x) { toast(x.message); } setDl(null); refreshPack(); };
   const rmAll = async () => { if (confirm('Delete all downloaded voices? They download again when used.')) { await deleteAllVoices(); await refreshPack(); toast('Voices deleted'); } };
@@ -75,7 +76,7 @@ export function SettingsView() {
     <div class="gtitle">Voice engine</div>
     <div class="group">
       <div class="opt"><div class="l"><b>${isMock() ? 'Demo voice (testing)' : 'Kokoro 82M'}</b>
-        <span>${e.status === 'ready' ? `Ready · ${e.device === 'webgpu' ? 'GPU' : 'CPU'}${e.rtf ? ` · ${e.rtf.toFixed(1)}× real-time` : ''}` : e.status === 'loading' ? e.message || 'Starting…' : pk.modelBytes > 1e6 ? `${fmtBytes(pk.modelBytes)} on this device` : e.message || 'Not downloaded (about 92 MB)'}</span></div>
+        <span>${e.status === 'ready' ? `${modelSize} · ${e.device === 'webgpu' ? 'GPU' : 'CPU'}${e.rtf ? ` · ${e.rtf.toFixed(1)}× real-time` : ''}` : e.status === 'loading' ? e.message || 'Starting…' : pk.modelBytes > 1e6 ? `${fmtBytes(pk.modelBytes)} on this device` : e.message || `Not downloaded (${modelSize})`}</span></div>
         ${isMock() ? null : e.status === 'loading' ? html`<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>` : pk.modelBytes > 1e6 || e.status === 'ready'
           ? html`<button class="btn danger sm" onClick=${async () => { if (confirm('Delete the voice model? Nothing can be read aloud until you download it again. Your books and audio stay.')) { await deleteModel(); await refreshPack(); toast('Voice model deleted'); } }}>Delete</button>`
           : html`<button class="btn primary sm" onClick=${() => loadEngine(settings.get()).then(refreshPack).catch((x) => toast(x.message))}>Download</button>`}</div>
