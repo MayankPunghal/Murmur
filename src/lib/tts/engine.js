@@ -79,6 +79,16 @@ export async function loadEngine(s) {
   return loadPromise;
 }
 
+/** Stop the voice engine and free its memory (used before deleting the model). */
+export function unloadEngine() {
+  if (worker) { worker.terminate(); worker = null; }
+  loadPromise = null; loadedKey = '';
+  for (const p of pending.values()) p.reject(new Error('Voice engine unloaded'));
+  pending.clear(); busy = false;
+  localStorage.removeItem('murmur.engine');
+  engineState.set({ status: 'idle', progress: 0, message: '', rtf: 0 });
+}
+
 function pump() {
   if (busy) return;
   const rest = coolUntil - performance.now();

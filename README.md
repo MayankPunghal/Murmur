@@ -97,6 +97,7 @@ Stuck? See [Troubleshooting](#troubleshooting) or [open an issue](https://github
 - **Voice, tone and pace.** 27 voices, five delivery presets (Narrator, Calm, Brisk, Dramatic, Study) plus a **Deep narrator** preset, narration pace, **pitch** independent of speed, warmth and clarity EQ, four separate pause lengths, a second voice for **dialogue**, and a **pronunciation dictionary**.
 - **Speed 0.5× to 3.5×** with pitch-preserving time-stretching, so fast listening still sounds natural.
 - **Sleep timer** (minutes or end of chapter) with a gentle fade-out, **resume where you stopped**, lock-screen and headset controls, and listening stats.
+- **Voice storage.** Download every voice for fully offline use, or delete the model and any single voice from Settings.
 - **Convert the whole library overnight.** One button in Library renders every book in turn, keeps the screen awake, and resumes if the app was closed.
 - **Android app (optional).** A native wrapper adds a foreground service so overnight conversion survives a locked screen, and a one-tap scan of the whole phone for books. See [Android app](#android-app).
 - **Many formats.** EPUB and PDF, plus Word (`.docx`), FB2, HTML, Markdown and plain text (including Project Gutenberg files).
