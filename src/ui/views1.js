@@ -11,6 +11,7 @@ import { navigate, openNowPlaying, toast } from './ui-state.js';
 import { runImport, takeSharedFiles } from './importer.js';
 import { fmtDuration, fmtBytes } from '../lib/util.js';
 import { renderState } from '../lib/synth.js';
+import { startFocus } from '../lib/focus.js';
 import { overnight, startOvernight, stopOvernight, wakeLockSupported } from '../lib/overnight.js';
 import { ACCEPT } from '../lib/formats.js';
 import { pack, refreshPack } from '../lib/voicepack.js';
@@ -91,7 +92,6 @@ export function BookCard({ book, onOpen }) {
 
 function OvernightCard({ count }) {
   const o = useStore(overnight);
-  const [dim, setDim] = useState(false);
   const pct = o.total ? Math.round(((o.done + (o.running ? 0.5 : 0)) / o.total) * 100) : 0;
   if (!count) return null;
   return html`<div class="job" style="margin:0 20px 14px">
@@ -102,11 +102,9 @@ function OvernightCard({ count }) {
       <div class="faint" style="font-size:12px;margin-top:8px">${o.wake ? 'Screen is kept awake. ' : wakeLockSupported() ? '' : 'This browser cannot keep the screen awake. '}Keep Murmur open on screen and plug in the charger. Closing it pauses the job, and it resumes when you reopen the app.</div>`}
     ${o.failed.length ? html`<div style="color:var(--warn,#ff7a3d);font-size:12.5px;margin-top:8px">${o.failed.length} failed: ${o.failed.map((f) => f.title).join(', ')}</div>` : null}
     <div class="row gap8" style="margin-top:12px">
-      ${o.running ? html`<button class="btn sec" style="flex:1" onClick=${() => setDim(true)}>Dim screen</button><button class="btn sec" onClick=${stopOvernight}>Stop</button>`
+      ${o.running ? html`<button class="btn sec" style="flex:1" onClick=${() => startFocus(null)}>Dim screen</button><button class="btn sec" onClick=${stopOvernight}>Stop</button>`
         : html`<button class="btn primary" style="flex:1" onClick=${startOvernight}>${o.finished ? 'Run again' : 'Convert all'}</button>`}
     </div>
-    ${dim && html`<div onClick=${() => setDim(false)} style="position:fixed;inset:0;z-index:999;background:#000;color:#555;display:grid;place-items:center;text-align:center;font-size:14px;padding:30px">
-      <div>${o.running ? `Converting book ${o.index} of ${o.total}` : 'Finished'}<div style="font-size:12px;margin-top:6px">Tap anywhere to wake</div></div></div>`}
   </div>`;
 }
 

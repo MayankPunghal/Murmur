@@ -13,6 +13,7 @@ export const native = {
   requestBatteryExemption: () => plugin && safe(() => plugin.requestBatteryExemption()),
   hasAllFilesAccess: () => (plugin ? safe(async () => (await plugin.hasAllFilesAccess()).granted, false) : false),
   requestAllFilesAccess: () => plugin && plugin.requestAllFilesAccess(),
+  setBrightness: (v) => plugin && safe(() => plugin.setBrightness({ value: v })),
   scanBooks: () => plugin.scanBooks(),
   /** Read a file from shared storage into a File object. */
   async readFile(path, name) {

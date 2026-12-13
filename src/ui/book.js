@@ -6,6 +6,7 @@ import { useStore } from '../lib/store.js';
 import { library, setChapterInclude, resetChapters, patchBook, includedChapters } from '../lib/library.js';
 import { player, open as openBook, play, pause, seekTo } from '../lib/player.js';
 import { settings } from '../lib/settings.js';
+import { startFocus } from '../lib/focus.js';
 import { renderState, renderBook, cancelRender, chapterStatus, secPerChar } from '../lib/synth.js';
 import { engineState } from '../lib/tts/engine.js';
 import { fmtDuration, fmtTime, fmtBytes } from '../lib/util.js';
@@ -84,6 +85,7 @@ export function BookView({ id, query }) {
         <span>${running ? `Rendering audio… ${job.overall ? job.overall.toFixed(1) + '× real-time · ' : ''}${job.eta ? (job.eta < 60 ? 'under a minute' : '~' + fmtDuration(job.eta)) + ' left' : ''}` : pct >= 0.999 ? 'Ready to play offline, instantly' : pct > 0 ? `${Math.round(pct * 100)}% pre-rendered` : 'Not pre-rendered — plays live with a short warm-up'}</span>
         <span>${bytes ? fmtBytes(bytes) : ''}</span></div>
       <div class="prog" style="margin-top:6px"><i style=${{ width: (running && job.segTotal ? (job.segDone / job.segTotal) * 100 : pct * 100) + '%' }}></i></div>
+      ${running && html`<button class="btn sec sm" style="margin-top:12px;width:100%" onClick=${() => startFocus(id)}>Dim screen while it renders</button>`}
       ${job?.error && html`<div style="color:var(--bad);font-size:12.5px;margin-top:6px">${job.error}</div>`}
     </div>
     ${edit && html`<div class="page-pad" style="margin:14px 0 4px"><div class="group" style="margin:0;padding:12px 14px;background:rgba(255,179,64,.08);border-color:rgba(255,179,64,.25)"><div style="font-size:13.5px"><b>Choose what gets read.</b> Murmur skipped ${book.chapters.filter((c) => !c.auto).length} sections automatically. Tap a row to include or skip it.</div><div class="row gap8" style="margin-top:10px"><button class="btn sec sm" onClick=${() => resetChapters(id)}><${Icon} n="restore" />Reset to automatic</button><button class="btn primary sm" onClick=${() => setEdit(false)}>Done</button></div></div></div>`}

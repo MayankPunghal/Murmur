@@ -11,6 +11,7 @@ import { BookView } from './book.js';
 import { SettingsView } from './settings.js';
 import { NowPlaying } from './nowplaying.js';
 import { SHEETS } from './sheets.js';
+import { FocusScreen } from './focus.js';
 
 function useRoute() {
   const [r, setR] = useState(route());
@@ -56,5 +57,6 @@ export function App() {
       </nav>
     </div>
     ${overlays.map((o) => o.type === 'np' ? html`<${NowPlaying} key=${o.id} />` : o.type === 'reader' ? html`<${ReaderView} key=${o.id} ...${o.props} />` : (() => { const S = SHEETS[o.name]; return S ? html`<${S} key=${o.id} ...${o.props} />` : null; })())}
+    <${FocusScreen} />
     ${toast && html`<div class="toast" key=${toast.id} role="status">${toast.msg}</div>`}`;
 }

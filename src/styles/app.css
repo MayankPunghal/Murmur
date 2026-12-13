@@ -265,3 +265,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 .rs-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 4px 16px 14px; }
 .rs-themes button { height: 74px; border-radius: 16px; border: 2px solid var(--line); font-family: var(--serif); font-size: 22px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .rs-themes button small { font: 600 11px var(--font); opacity: .7; } .rs-themes button.on { border-color: var(--accent); }
+
+/* Dim screen while converting: black, still, nothing to composite */
+.focus *, .focus *::before, .focus *::after { animation: none !important; transition: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.focus .main, .focus .np, .focus .rv, .focus .sheet, .focus .backdrop { visibility: hidden; }
+.focus-screen { position: fixed; inset: 0; z-index: 9999; background: #000; display: grid; place-items: center; text-align: center; touch-action: none; user-select: none; }
+.focus-screen .fl { color: #4a4a50; font-size: 15px; font-weight: 600; } .focus-screen .fh { color: #2c2c30; font-size: 12px; margin-top: 8px; }

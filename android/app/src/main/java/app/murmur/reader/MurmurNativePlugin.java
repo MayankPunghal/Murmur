@@ -56,6 +56,16 @@ public class MurmurNativePlugin extends Plugin {
         call.resolve();
     }
 
+    @PluginMethod public void setBrightness(PluginCall call) {
+        final float v = call.getFloat("value", -1f);
+        getActivity().runOnUiThread(() -> {
+            android.view.WindowManager.LayoutParams lp = getActivity().getWindow().getAttributes();
+            lp.screenBrightness = v < 0 ? android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.01f, Math.min(1f, v));
+            getActivity().getWindow().setAttributes(lp);
+        });
+        call.resolve();
+    }
+
     @PluginMethod public void batteryStatus(PluginCall call) {
         PowerManager pm = (PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
         JSObject r = new JSObject();
