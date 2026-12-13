@@ -48,7 +48,9 @@ jobs:
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk "Murmur-1.0.${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v4
-        with: { name: Murmur-android, path: Murmur-1.0.${{ github.run_number }}.apk }
+        with:
+          name: Murmur-android
+          path: Murmur-1.0.${{ github.run_number }}.apk
       - name: Publish as the rolling "android-latest" release
         env:
           GH_TOKEN: ${{ github.token }}
