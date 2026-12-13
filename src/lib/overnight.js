@@ -3,7 +3,7 @@ import { log } from './log.js';
 import { createStore } from './store.js';
 import { library } from './library.js';
 import { settings } from './settings.js';
-import { loadEngine, isMock } from './tts/engine.js';
+import { loadEngine, isMock, setGpuLoad } from './tts/engine.js';
 import { native, isNative } from './native.js';
 import { renderBook, cancelRender, renderState } from './synth.js';
 
@@ -26,6 +26,7 @@ export async function startOvernight() {
   const queue = library.get().books.filter((b) => b.chapters?.some((c) => c.include));
   overnight.set({ running: true, index: 0, total: queue.length, title: '', done: 0, failed: [], finished: false });
   await acquire();
+  setGpuLoad('full');   // nobody is using the phone overnight: no resting between sentences
   if (isNative()) { await native.keepAliveStart({ title: 'Converting your library', text: 'Starting…', progress: 0 }); if (!(await native.batteryUnrestricted())) native.requestBatteryExemption(); }
   try { if (!isMock()) await loadEngine(settings.get()); }
   catch (e) { overnight.set({ running: false, failed: [{ title: 'Voice engine', error: e.message }] }); localStorage.removeItem(FLAG); lock?.release(); if (isNative()) native.keepAliveStop(); return; }
@@ -39,6 +40,7 @@ export async function startOvernight() {
     else if (!stop) overnight.set((o) => ({ done: o.done + 1 }));
   }
   localStorage.removeItem(FLAG);
+  setGpuLoad(settings.get().gpuLoad);
   if (isNative()) native.keepAliveStop();
   try { await lock?.release(); } catch {}
   log('overnight', stop ? 'stopped' : 'finished', overnight.get());
@@ -47,7 +49,7 @@ export async function startOvernight() {
 }
 
 export function stopOvernight() {
-  stop = true; if (isNative()) native.keepAliveStop(); localStorage.removeItem(FLAG);
+  stop = true; setGpuLoad(settings.get().gpuLoad); if (isNative()) native.keepAliveStop(); localStorage.removeItem(FLAG);
   library.get().books.forEach((b) => cancelRender(b.id));
 }
 

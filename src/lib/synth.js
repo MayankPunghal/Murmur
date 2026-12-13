@@ -4,7 +4,7 @@ import { buildSegments, segSig } from './text.js';
 import { settings, dictVersion } from './settings.js';
 import { getBook, getParas, includedChapters, firstIncluded } from './library.js';
 import { log } from './log.js';
-import { synth, loadEngine, PRIO, engineState, isMock, cancelTag, probe } from './tts/engine.js';
+import { synth, loadEngine, PRIO, engineState, isMock, cancelTag, probe, stats as engStats } from './tts/engine.js';
 import { SR, toInt16, fromInt16 } from './audio.js';
 import { createStore } from './store.js';
 import { hash } from './util.js';
@@ -107,6 +107,7 @@ export async function chapterStatus(bookId, ch) {
   return { done: plan.have, total: plan.segs.length, sec, complete: plan.have >= plan.segs.length && plan.segs.length > 0 };
 }
 
+const plan_dur = (p, i) => (Number.isNaN(p.durs[i]) ? 0 : p.durs[i]);
 export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
   if (jobs.has(bookId)) return Promise.resolve();
   const tag = 'render:' + bookId;
@@ -122,6 +123,10 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
     setJob(bookId, { segTotal: totalSegs, phase: 'rendering' });
     log('render', 'start', { book: book?.title, chapters: list.length, segs: totalSegs, fromSeg });
     const t0 = Date.now();
+    const estOf = (sg) => sg.say.length * secPerChar();
+    let estLeft = 0; plans.forEach((p, k) => p.segs.forEach((sg, i) => { if (!isRendered(p, i) && !(k === 0 && i < fromSeg)) estLeft += estOf(sg); }));
+    const estTotal = estLeft; let audioDone = 0;
+    const g0 = { ...engStats };
     try {
       for (let k = 0; k < plans.length && !job.cancel; k++) {
         const p = plans[k];
@@ -131,11 +136,12 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
           while (probe.playing() && !job.cancel) await new Promise((r) => setTimeout(r, 500));
           if (job.cancel) break;
           await ensureSeg(p, i, PRIO.BACKGROUND, tag);
-          doneSegs++;
-          if (doneSegs % 25 === 0) log('render', 'progress', { done: doneSegs, of: totalSegs, ch: list[k], rtf: +(engineState.get().rtf || 0).toFixed(2) });
+          doneSegs++; audioDone += plan_dur(p, i); estLeft -= estOf(p.segs[i]);
+          if (doneSegs % 25 === 0) { const el = (Date.now() - t0) / 1000; log('render', 'progress', { done: doneSegs, of: totalSegs, ch: list[k], overall: +(audioDone / el).toFixed(2), genRtf: +(engineState.get().rtf || 0).toFixed(2), wallSec: Math.round(el), engineGenSec: Math.round((engStats.genMs - g0.genMs) / 1000), restSec: Math.round((engStats.restMs - g0.restMs) / 1000) }); }
           if (doneSegs % 3 === 0 || doneSegs === totalSegs) {
             const el = (Date.now() - t0) / 1000;
-            setJob(bookId, { segDone: doneSegs, eta: doneSegs ? (el / doneSegs) * (totalSegs - doneSegs) : 0, ch: list[k] });
+            const overall = el > 0 ? audioDone / el : 0;   // seconds of audio produced per second of wall time, including rests
+            setJob(bookId, { segDone: doneSegs, overall, eta: overall > 0 ? Math.max(0, estLeft) / overall : 0, ch: list[k] });
           }
         }
         setJob(bookId, { chDone: k + 1 });

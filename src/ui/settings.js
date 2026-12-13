@@ -76,7 +76,7 @@ export function SettingsView() {
     <div class="gtitle">Voice engine</div>
     <div class="group">
       <div class="opt"><div class="l"><b>${isMock() ? 'Demo voice (testing)' : 'Kokoro 82M'}</b>
-        <span>${e.status === 'ready' ? `${modelSize} · ${e.device === 'webgpu' ? 'GPU' : 'CPU'}${e.rtf ? ` · ${e.rtf.toFixed(1)}× real-time` : ''}` : e.status === 'loading' ? e.message || 'Starting…' : pk.modelBytes > 1e6 ? `${fmtBytes(pk.modelBytes)} on this device` : e.message || `Not downloaded (${modelSize})`}</span></div>
+        <span>${e.status === 'ready' ? `${modelSize} · ${e.device === 'webgpu' ? 'GPU' : 'CPU'}${e.rtf ? ` · generates ${e.rtf.toFixed(1)}× faster than speech` : ''}` : e.status === 'loading' ? e.message || 'Starting…' : pk.modelBytes > 1e6 ? `${fmtBytes(pk.modelBytes)} on this device` : e.message || `Not downloaded (${modelSize})`}</span></div>
         ${isMock() ? null : e.status === 'loading' ? html`<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>` : pk.modelBytes > 1e6 || e.status === 'ready'
           ? html`<button class="btn danger sm" onClick=${async () => { if (confirm('Delete the voice model? Nothing can be read aloud until you download it again. Your books and audio stay.')) { await deleteModel(); await refreshPack(); toast('Voice model deleted'); } }}>Delete</button>`
           : html`<button class="btn primary sm" onClick=${() => loadEngine(settings.get()).then(refreshPack).catch((x) => toast(x.message))}>Download</button>`}</div>

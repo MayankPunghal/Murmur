@@ -27,7 +27,7 @@ render(html`<${App} />`, document.getElementById('app'));
   // warm the voice engine if it was installed before (so playback starts fast)
   engineState.subscribe((s) => { if (s.status === 'ready' && !isMock()) localStorage.setItem('murmur.engine', '1'); });
   if (isMock()) loadEngine(settings.get());
-  else if (localStorage.getItem('murmur.engine') && settings.get().engine === 'kokoro') (window.requestIdleCallback || setTimeout)(() => loadEngine(settings.get()).catch(() => {}), 600);
+  else if (localStorage.getItem('murmur.engine') && settings.get().engine === 'kokoro') setTimeout(() => loadEngine(settings.get()).catch(() => {}), 600);
   setTimeout(resumeOvernightIfNeeded, 1500);
   // PWA file handler (open .epub/.pdf with Murmur)
   window.launchQueue?.setConsumer?.(async (p) => { const files = await Promise.all((p.files || []).map((h) => h.getFile())); if (files.length) { navigate('/import'); runImport(files); } });

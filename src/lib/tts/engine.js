@@ -12,6 +12,7 @@ const pending = new Map();   // id -> {resolve,reject,tag,startedAt,chars}
 const queue = [];            // [{prio, seq, job}]
 let busy = false;
 let mockMode = false;
+export const stats = { genMs: 0, restMs: 0, jobs: 0 };
 let coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
 const REST = { low: 3.0, balanced: 1.5, full: 0 };
@@ -73,10 +74,12 @@ export async function loadEngine(s) {
         busy = false;
         if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && !(probe.playing() && probe.ahead() < 6)) {
           // rest after background/prefetch work; an urgent request cancels the rest (see synth())
-          coolUntil = performance.now() + ((performance.now() - p.startedAt) * restFactor);
+          const rest = (performance.now() - p.startedAt) * restFactor;
+          coolUntil = performance.now() + rest; stats.restMs += rest;
         }
         if (m.t === 'audio') {
           const secs = m.pcm.length / m.sr, wall = (performance.now() - p.startedAt) / 1000;
+          stats.genMs += wall * 1000; stats.jobs++;
           const r = secs / Math.max(0.001, wall), cur = engineState.get().rtf;
           engineState.set({ rtf: cur ? cur * 0.8 + r * 0.2 : r });
           if (wall > 12) log('engine', 'slow sentence', { sec: +wall.toFixed(1), chars: p.text.length, audio: +secs.toFixed(1) });
