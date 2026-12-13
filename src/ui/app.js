@@ -4,6 +4,7 @@ import { Cover, tintOf } from './components.js';
 import { useStore } from '../lib/store.js';
 import { library } from '../lib/library.js';
 import { player, toggle, skip } from '../lib/player.js';
+import { ReaderView } from './reader.js';
 import { ui, route, navigate, openNowPlaying } from './ui-state.js';
 import { Home, LibraryView, ImportView } from './views1.js';
 import { BookView } from './book.js';
@@ -54,6 +55,6 @@ export function App() {
         <${T} id="settings" path="/settings" icon="settings" label="Settings" />
       </nav>
     </div>
-    ${overlays.map((o) => o.type === 'np' ? html`<${NowPlaying} key=${o.id} />` : (() => { const S = SHEETS[o.name]; return S ? html`<${S} key=${o.id} ...${o.props} />` : null; })())}
+    ${overlays.map((o) => o.type === 'np' ? html`<${NowPlaying} key=${o.id} />` : o.type === 'reader' ? html`<${ReaderView} key=${o.id} ...${o.props} />` : (() => { const S = SHEETS[o.name]; return S ? html`<${S} key=${o.id} ...${o.props} />` : null; })())}
     ${toast && html`<div class="toast" key=${toast.id} role="status">${toast.msg}</div>`}`;
 }

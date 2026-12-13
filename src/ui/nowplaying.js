@@ -8,6 +8,7 @@ import { settings } from '../lib/settings.js';
 import { engineState, loadEngine } from '../lib/tts/engine.js';
 import { fmtTime, fmtDuration } from '../lib/util.js';
 import { openSheet, closeOverlay } from './ui-state.js';
+import { BookText } from './reader.js';
 
 function useRanges(st) {
   return useMemo(() => {
@@ -22,25 +23,6 @@ function useRanges(st) {
     }
     return out;
   }, [st.ch, st.dur, Math.floor(st.updated / 1500)]);
-}
-
-function Reader({ followRef }) {
-  const st = useStore(player, (s) => ({ ch: s.ch, seg: s.seg, bookId: s.bookId }));
-  const plan = currentPlan();
-  const box = useRef(); const [follow, setFollow] = useState(true);
-  const groups = useMemo(() => {
-    const g = []; let last = null;
-    for (const sg of plan?.segs || []) { if (!last || last.p !== sg.p || last.head !== sg.head) { last = { p: sg.p, head: sg.head, items: [] }; g.push(last); } last.items.push(sg); }
-    return g;
-  }, [plan]);
-  useEffect(() => { if (!follow) return; const el = box.current?.querySelector('.cur'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [st.seg, follow, groups]);
-  return html`<div class="reader">
-    <div class="txt scroll" ref=${box} onTouchStart=${() => setFollow(false)} onWheel=${() => setFollow(false)}>
-      ${groups.map((g) => g.head ? html`<h3>${g.items.map((sg) => html`<span class="s ${sg.i === st.seg ? 'cur' : sg.i < st.seg ? 'done' : ''}" onClick=${() => seekTo(st.ch, sg.i, 0)}>${sg.s} </span>`)}</h3>`
-        : html`<p>${g.items.map((sg) => html`<span class="s ${sg.i === st.seg ? 'cur' : sg.i < st.seg ? 'done' : ''}" onClick=${() => seekTo(st.ch, sg.i, 0)}>${sg.s} </span>`)}</p>`)}
-    </div>
-    ${!follow && html`<button class="pill on follow" onClick=${() => setFollow(true)}><${Icon} n="down" />Jump to current</button>`}
-  </div>`;
 }
 
 export function NowPlaying() {
@@ -72,7 +54,7 @@ export function NowPlaying() {
         <div class="mid"><span class="dim" style="letter-spacing:.08em;text-transform:uppercase;font-size:10px;font-weight:700">Playing from</span><b class="ell" style="max-width:56vw">${book.title}</b></div>
         <button class="ibtn" aria-label="More" onClick=${() => openSheet('bookMenu', { id: book.id })}><${Icon} n="more" /></button>
       </div>
-      ${mode === 'art' ? html`<div class="np-art"><${Cover} book=${book} /></div>` : html`<${Reader} />`}
+      ${mode === 'art' ? html`<div class="np-art"><${Cover} book=${book} /></div>` : html`<div class="np-text"><${BookText} book=${book} embedded /></div>`}
       <div class="np-meta"><div class="grow"><div class="t clamp2">${st.chTitle || book.title}</div><div class="a ell">${book.author || book.title}</div></div></div>
       <${Scrubber} pos=${st.pos} dur=${st.dur || 1} ranges=${ranges} snippet=${snippet} onCommit=${(t) => seekTime(t)} />
       <div class="times"><span>${fmtTime(st.pos)}</span><span>-${fmtTime(Math.max(0, st.dur - st.pos))}</span></div>

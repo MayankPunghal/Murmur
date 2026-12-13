@@ -227,3 +227,37 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 }
 .check { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--faint); display: grid; place-items: center; flex: none; transition: all .15s; color: #1a1205; }
 .check.on { background: var(--accent); border-color: var(--accent); } .check svg { width: 16px; height: 16px; }
+
+/* ---- book reader ---- */
+.rv { position: absolute; inset: 0; z-index: 62; display: flex; flex-direction: column; background: var(--rbg); color: var(--rfg); animation: npIn .4s var(--ease); }
+.rv .rd { flex: 1; min-height: 0; }
+.rv-top, .rv-bar { position: absolute; left: 0; right: 0; z-index: 4; display: flex; align-items: center; gap: 2px; padding: 0 8px; transition: transform .3s var(--ease), opacity .25s; }
+.rv-top { top: 0; padding-top: var(--sat); height: calc(56px + var(--sat)); background: linear-gradient(var(--rbg) 70%, transparent); }
+.rv-top .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: center; line-height: 1.25; } .rv-top .mid b { font-size: 14px; } .rv-top .mid span { font-size: 12px; opacity: .6; }
+.rv-top.hide { transform: translateY(-100%); opacity: 0; pointer-events: none; }
+.rv-bar { bottom: 0; padding-bottom: var(--sab); height: calc(72px + var(--sab)); justify-content: center; gap: 6px; background: linear-gradient(transparent, var(--rbg) 40%); }
+.rv-bar.hide { transform: translateY(100%); opacity: 0; pointer-events: none; }
+.rv .ibtn { color: var(--rfg); } .rv .ibtn.aa { font-weight: 700; font-size: 17px; font-family: var(--serif); }
+.rv .ibtn.big { width: 56px; height: 56px; background: var(--rfg); color: var(--rbg); } .rv .ibtn.big .spinner { border-color: rgba(128,128,128,.4); border-top-color: var(--rbg); }
+.rd { position: relative; background: var(--rbg); color: var(--rfg); font-family: var(--rfont); font-size: var(--rsize); line-height: var(--rlh); overflow: hidden; }
+.rd.embedded { border-radius: 18px; }
+.rd-box { position: absolute; inset: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+.rd.paged .rd-box { overflow: hidden; } .rd.scrolled .rd-box { overflow-y: auto; }
+.rd.paged .rd-flow { height: 100%; box-sizing: border-box; padding: calc(var(--sat) + 60px) var(--rm) 84px; transition: transform .28s var(--ease); column-fill: auto; position: relative; }
+.rd.embedded.paged .rd-flow { padding-top: 22px; padding-bottom: 40px; }
+.rd.scrolled .rd-flow { padding: calc(var(--sat) + 70px) var(--rm) 140px; max-width: 720px; margin: 0 auto; }
+.rd.embedded.scrolled .rd-flow { padding-top: 24px; padding-bottom: 60px; }
+.rd p { margin: 0; text-indent: 1.4em; hyphens: auto; -webkit-hyphens: auto; } .rd p:first-child, .rd h2 + p, .rd h3 + p { text-indent: 0; }
+.rd h2.rd-title { font-size: 1.5em; line-height: 1.25; margin: 0 0 1em; font-weight: 700; break-after: avoid; }
+.rd h3 { font-size: 1.12em; margin: 1.2em 0 .6em; font-weight: 700; break-after: avoid; }
+.rd .s { border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background .25s; }
+.rd .s.cur { background: rgba(255,179,64,.34); }
+
+.rd-foot { position: absolute; left: var(--rm); right: var(--rm); bottom: 14px; display: flex; justify-content: space-between; gap: 12px; font-family: var(--font); font-size: 11.5px; opacity: .5; pointer-events: none; }
+.rd-follow { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 5; background: var(--rfg); color: var(--rbg); }
+.rv .rd-follow { bottom: 90px; }
+.rd-load { display: grid; place-items: center; height: 60vh; } .rd-load .spinner { border-color: rgba(128,128,128,.35); border-top-color: var(--rfg); }
+.np-text { flex: 1; min-height: 0; position: relative; margin: 0 -8px 8px; display: flex; } .np-text .rd { flex: 1; }
+.rs-themes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 4px 16px 14px; }
+.rs-themes button { height: 74px; border-radius: 16px; border: 2px solid var(--line); font-family: var(--serif); font-size: 22px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.rs-themes button small { font: 600 11px var(--font); opacity: .7; } .rs-themes button.on { border-color: var(--accent); }

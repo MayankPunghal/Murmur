@@ -8,6 +8,7 @@ import { library, getBook, removeBook, includedChapters, patchBook } from '../li
 import { engineState, loadEngine, isMock } from '../lib/tts/engine.js';
 import { previewVoice, stopPreview, invalidatePlans, exportChapterWav } from '../lib/synth.js';
 import { Avatar, change } from './settings.js';
+import { ReaderSettingsSheet, ReaderChaptersSheet } from './reader.js';
 import { pack, refreshPack, downloadVoices, deleteVoice } from '../lib/voicepack.js';
 import { closeOverlay, toast, navigate } from './ui-state.js';
 import { fmtDuration, fmtTime } from '../lib/util.js';
@@ -132,4 +133,4 @@ export function BookMenuSheet({ id }) {
   </${Sheet}>`;
 }
 
-export const SHEETS = { voices: VoicesSheet, speed: SpeedSheet, sleep: SleepSheet, chapters: ChaptersSheet, page: PageSheet, dictionary: DictionarySheet, bookMenu: BookMenuSheet };
+export const SHEETS = { readerSettings: ReaderSettingsSheet, readerChapters: ReaderChaptersSheet, voices: VoicesSheet, speed: SpeedSheet, sleep: SleepSheet, chapters: ChaptersSheet, page: PageSheet, dictionary: DictionarySheet, bookMenu: BookMenuSheet };

@@ -14,6 +14,7 @@ export function closeOverlay() {
   history.back();
 }
 export const openSheet = (name, props = {}) => openOverlay({ type: 'sheet', name, props });
+export const openReader = (id) => { if (!ui.get().overlays.some((o) => o.type === 'reader')) openOverlay({ type: 'reader', props: { id } }); };
 export const openNowPlaying = () => { if (!ui.get().overlays.some((o) => o.type === 'np')) openOverlay({ type: 'np' }); };
 window.addEventListener('popstate', () => ui.set((s) => ({ overlays: s.overlays.slice(0, -1) })));
 

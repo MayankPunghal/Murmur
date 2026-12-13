@@ -55,6 +55,7 @@ export const DEFAULTS = {
   pauses: { sentence: 0.28, paragraph: 0.75, heading: 1.1, chapter: 2.0 },
   announceTitle: true, announceChapters: true,
   renderAhead: 'chapters',   // off | chapters | book
+  reader: { theme: 'dark', font: 'serif', size: 19, lh: 1.65, margin: 22, layout: 'paged', justify: false },
   skipFront: true, skipBack: true,
   dict: [],                  // [{from,to,cs,whole}]
   skipSeconds: [15, 30],

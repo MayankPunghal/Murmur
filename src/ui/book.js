@@ -1,3 +1,4 @@
+import { openReader } from './ui-state.js';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { html, Icon } from './h.js';
 import { Cover, tintOf, Ring, Equalizer } from './components.js';
@@ -73,6 +74,7 @@ export function BookView({ id, query }) {
     </div>
     <div class="actions">
       <button class="btn primary" style="flex:1" onClick=${mainPlay}><${Icon} n=${playing ? 'pause' : 'play'} />${playing ? 'Pause' : resumeLabel}</button>
+      <button class="ibtn sec" style="background:var(--card2)" aria-label="Read" onClick=${() => openReader(id)}><${Icon} n="book" /></button>
       <button class="ibtn sec" style="background:var(--card2)" aria-label=${running ? 'Pause download' : pct >= 1 ? 'Ready offline' : 'Prepare for offline'} onClick=${dl}>
         ${running ? html`<${Ring} value=${job.segTotal ? job.segDone / job.segTotal : 0} size=${28} />` : pct >= 0.999 ? html`<span style="color:var(--good)"><${Icon} n="check" /></span>` : html`<${Icon} n="download" />`}</button>
       <button class="ibtn" style=${{ background: edit ? 'var(--text)' : 'var(--card2)', color: edit ? '#0b0b0d' : 'inherit' }} aria-label="Edit chapters" aria-pressed=${edit} onClick=${() => setEdit(!edit)}><${Icon} n="edit" /></button>
