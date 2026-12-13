@@ -70,6 +70,8 @@ function load() {
     if (saved.device === 'wasm' && !localStorage.getItem('murmur.gpuDefault')) saved.device = 'webgpu';
     localStorage.setItem('murmur.gpuDefault', '1');
     // a strong presence boost (3 kHz) is what makes speech sound thin and harsh: pull old values back once
+    // half-precision maths on the phone GPU can make the voice noisy and metallic: use full precision (re-renders with new audio)
+    if (!localStorage.getItem('murmur.fp32')) { if (saved.quality === 'fp16') saved.quality = 'fp32'; localStorage.setItem('murmur.fp32', '1'); }
     if (!localStorage.getItem('murmur.eqSoft')) { if (saved.presence > 2) saved.presence = 1; localStorage.setItem('murmur.eqSoft', '1'); }
     return { ...DEFAULTS, ...saved };
   } catch { return { ...DEFAULTS }; }
