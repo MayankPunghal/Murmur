@@ -30,9 +30,21 @@ jobs:
           VITE_APP_VERSION: android-${{ github.run_number }}
       - name: Sync into the Android project
         run: npx cap sync android
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/murmur.keystore"
+            export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/murmur.keystore"
+            echo "Signing with the Murmur key"
+          else
+            echo "No signing secrets set: using a throwaway debug key, so this build will not install as an update"
+          fi
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
       - name: Name the APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk Murmur-android.apk
       - uses: actions/upload-artifact@v4
@@ -44,4 +56,4 @@ jobs:
           gh release delete android-latest --yes --cleanup-tag || true
           gh release create android-latest Murmur-android.apk --prerelease --target "$GITHUB_SHA" \
             --title "Murmur for Android (latest build)" \
-            --notes "Debug-signed APK of the latest main build. Install it by opening this file on your phone and allowing installs from your browser. Built from commit $GITHUB_SHA."
+            --notes "APK of the latest main build. Install it by opening this file on your phone and allowing installs from your browser. Built from commit $GITHUB_SHA."
