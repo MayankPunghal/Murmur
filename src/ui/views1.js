@@ -13,7 +13,8 @@ import { fmtDuration, fmtBytes } from '../lib/util.js';
 import { renderState } from '../lib/synth.js';
 import { overnight, startOvernight, stopOvernight, wakeLockSupported } from '../lib/overnight.js';
 import { ACCEPT } from '../lib/formats.js';
-import { scanDirectoryHandle, scanFileList, fileOf, canPickDirectory } from '../lib/scan.js';
+import { isNative, native } from '../lib/native.js';
+import { scanDevice, scanDirectoryHandle, scanFileList, fileOf, canPickDirectory } from '../lib/scan.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
@@ -137,7 +138,13 @@ function Finder() {
   const have = useMemo(() => new Set(lib.map((b) => (b.fileName || '').toLowerCase() + b.fileSize)), [lib]);
   const isHave = (b) => have.has(b.name.toLowerCase() + b.size);
   const done = (res, root) => { setState({ phase: 'done', ...res, root }); setSel(new Set(res.books.filter((b) => !isHave(b) && (b.kind === 'epub' || b.kind === 'pdf')).map((b) => b.id))); setFlt('all'); };
+  const scanPhone = async () => {
+    if (!(await native.hasAllFilesAccess())) { toast('Allow "All files access" for Murmur, then come back and tap Scan again'); await native.requestAllFilesAccess(); return; }
+    setState({ phase: 'scanning', n: 0 });
+    try { done(await scanDevice(), 'this phone'); } catch (e) { toast(e.message); setState(null); }
+  };
   const pick = async () => {
+    if (isNative()) return scanPhone();
     if (canPickDirectory()) {
       try { const dir = await window.showDirectoryPicker({ mode: 'read' }); setState({ phase: 'scanning', n: 0 }); done(await scanDirectoryHandle(dir, { onProgress: (n) => setState({ phase: 'scanning', n }) }), dir.name); }
       catch (e) { if (e.name !== 'AbortError') { toast(e.message); setState(null); } else setState(null); }
@@ -154,9 +161,9 @@ function Finder() {
   };
   return html`<div class="job" style="margin-top:12px">
     <div class="row gap12"><div style="width:44px;height:44px;border-radius:14px;background:rgba(255,179,64,.14);color:var(--accent);display:grid;place-items:center;flex:none"><${Icon} n="search" size="24" /></div>
-      <div class="grow"><b>Find books on this device</b><div class="dim" style="font-size:12.5px">Pick a folder and Murmur lists every EPUB, PDF and other book inside it, including subfolders.</div></div></div>
+      <div class="grow"><b>Find books on this device</b><div class="dim" style="font-size:12.5px">${isNative() ? 'Murmur searches this phone and lists every EPUB, PDF and other book it finds.' : 'Pick a folder and Murmur lists every EPUB, PDF and other book inside it, including subfolders.'}</div></div></div>
     <input ref=${input} type="file" webkitdirectory directory multiple hidden onChange=${fromInput} />
-    ${!state && html`<div style="margin-top:12px"><button class="btn primary sm" onClick=${pick}><${Icon} n="search" />Scan a folder</button></div>`}
+    ${!state && html`<div style="margin-top:12px"><button class="btn primary sm" onClick=${pick}><${Icon} n="search" />${isNative() ? 'Scan this phone' : 'Scan a folder'}</button></div>`}
     ${state?.phase === 'scanning' && html`<div class="row gap8 dim" style="margin-top:12px;font-size:13px"><div class="spinner" style="width:16px;height:16px;border-width:2px"></div>Looking for books… ${state.n ? state.n + ' found' : ''}</div>`}
     ${state?.phase === 'done' && html`<div class="fade-in" style="margin-top:12px">
       <div style="font-weight:650">${state.books.length ? `Found ${state.books.length} ${state.books.length === 1 ? 'book' : 'books'} in “${state.root}”` : `No books found in “${state.root}”`}</div>

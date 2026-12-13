@@ -1,0 +1,47 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm test
+      - name: Build web app
+        run: npm run build
+        env:
+          VITE_APP_VERSION: android-${{ github.run_number }}
+      - name: Sync into the Android project
+        run: npx cap sync android
+      - name: Build debug APK
+        working-directory: android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Murmur-android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: Murmur-android, path: Murmur-android.apk }
+      - name: Publish as the rolling "android-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest Murmur-android.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Murmur for Android (latest build)" \
+            --notes "Debug-signed APK of the latest main build. Install it by opening this file on your phone and allowing installs from your browser. Built from commit $GITHUB_SHA."

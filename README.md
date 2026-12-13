@@ -98,6 +98,7 @@ Stuck? See [Troubleshooting](#troubleshooting) or [open an issue](https://github
 - **Speed 0.5× to 3.5×** with pitch-preserving time-stretching, so fast listening still sounds natural.
 - **Sleep timer** (minutes or end of chapter) with a gentle fade-out, **resume where you stopped**, lock-screen and headset controls, and listening stats.
 - **Convert the whole library overnight.** One button in Library renders every book in turn, keeps the screen awake, and resumes if the app was closed.
+- **Android app (optional).** A native wrapper adds a foreground service so overnight conversion survives a locked screen, and a one-tap scan of the whole phone for books. See [Android app](#android-app).
 - **Many formats.** EPUB and PDF, plus Word (`.docx`), FB2, HTML, Markdown and plain text (including Project Gutenberg files).
 - **Find books for you.** Pick a folder and Murmur scans it, subfolders included, and lists every book it finds with EPUBs first. Tick the ones you want and import them in one go.
 - **Share to Murmur.** Share a book from another app straight into the library, or open book files with it on supported devices.
@@ -265,9 +266,17 @@ Every push to `main` runs [`release.yml`](.github/workflows/release.yml): tests,
 
 ---
 
+## Android app
+
+Grab `Murmur-android.apk` from the [android-latest release](https://github.com/MayankPunghal/Murmur/releases/tag/android-latest), open it on the phone and allow installs from your browser. It is the same app in a native shell, plus:
+
+- **Overnight conversion that keeps running.** A foreground service with a notification and a CPU wake lock keeps the process alive when the screen turns off. The app also asks Android to exempt it from battery optimisation.
+- **Scan this phone.** With "All files access" allowed, one tap lists every EPUB, PDF and other book in shared storage.
+
+The APK is debug-signed, so it is for sideloading only, not for the Play Store. Build it yourself with `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`. Native code is in `android/app/src/main/java/app/murmur/reader/`.
+
 ## Roadmap
 
-- [ ] **Automatic device-wide book discovery** through a native Android wrapper (MediaStore)
 - [ ] **Bring your own voice**: add voices you own or are licensed to use, with a consent check
 - [ ] **Word-level highlighting** in the follow-along view
 - [ ] **OCR** for scanned PDFs

@@ -3,6 +3,7 @@ import { createStore } from './store.js';
 import { library } from './library.js';
 import { settings } from './settings.js';
 import { loadEngine, isMock } from './tts/engine.js';
+import { native, isNative } from './native.js';
 import { renderBook, cancelRender, renderState } from './synth.js';
 
 const FLAG = 'murmur.overnight';
@@ -23,24 +24,27 @@ export async function startOvernight() {
   const queue = library.get().books.filter((b) => b.chapters?.some((c) => c.include));
   overnight.set({ running: true, index: 0, total: queue.length, title: '', done: 0, failed: [], finished: false });
   await acquire();
+  if (isNative()) { await native.keepAliveStart({ title: 'Converting your library', text: 'Starting…', progress: 0 }); if (!(await native.batteryUnrestricted())) native.requestBatteryExemption(); }
   try { if (!isMock()) await loadEngine(settings.get()); }
-  catch (e) { overnight.set({ running: false, failed: [{ title: 'Voice engine', error: e.message }] }); localStorage.removeItem(FLAG); lock?.release(); return; }
+  catch (e) { overnight.set({ running: false, failed: [{ title: 'Voice engine', error: e.message }] }); localStorage.removeItem(FLAG); lock?.release(); if (isNative()) native.keepAliveStop(); return; }
   for (let i = 0; i < queue.length && !stop; i++) {
     const b = queue[i];
     overnight.set({ index: i + 1, title: b.title });
+    if (isNative()) native.keepAliveUpdate({ title: `Converting book ${i + 1} of ${queue.length}`, text: b.title, progress: Math.round((i / queue.length) * 100) });
     await renderBook(b.id);                       // skips sentences that are already rendered, so a restart resumes
     const st = renderState.get().byBook[b.id];
     if (st?.phase === 'error') overnight.set((o) => ({ failed: [...o.failed, { title: b.title, error: st.error }] }));
     else if (!stop) overnight.set((o) => ({ done: o.done + 1 }));
   }
   localStorage.removeItem(FLAG);
+  if (isNative()) native.keepAliveStop();
   try { await lock?.release(); } catch {}
   overnight.set({ running: false, finished: !stop, title: '' });
   if (!stop && 'Notification' in window && Notification.permission === 'granted') new Notification('Murmur', { body: 'Your library is ready to listen offline.' });
 }
 
 export function stopOvernight() {
-  stop = true; localStorage.removeItem(FLAG);
+  stop = true; if (isNative()) native.keepAliveStop(); localStorage.removeItem(FLAG);
   library.get().books.forEach((b) => cancelRender(b.id));
 }
 

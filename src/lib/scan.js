@@ -1,4 +1,5 @@
 // Finds readable books inside a folder the user picked (recursively).
+import { native } from './native.js';
 import { kindFromName, extOf, UNSUPPORTED_EXT, FORMATS } from './formats.js';
 
 const SKIP_DIR = /^(\.|node_modules$|cache$|thumbnails?$|\$recycle|lost\+found|\.trash)/i;
@@ -50,5 +51,14 @@ function finalize(books, skipped) {
   return { books: uniq, skipped, duplicates: books.length - uniq.length };
 }
 
-export const fileOf = async (b) => (b.source instanceof File ? b.source : b.source.getFile());
+/** Android app only: list every book in shared storage (needs "All files access"). */
+export async function scanDevice() {
+  const r = await native.scanBooks();
+  const books = [], skipped = [];
+  for (const f of r.books) { const kind = kindFromName(f.name); if (kind) books.push({ id: f.path + '|' + f.size, name: f.name, path: f.path.replace(/^\/storage\/emulated\/0\//, ''), size: f.size, kind, label: FORMATS[kind].label, source: { nativePath: f.path } }); }
+  for (let i = 0; i < r.skipped; i++) skipped.push({});
+  return finalize(books, skipped);
+}
+
+export const fileOf = async (b) => (b.source instanceof File ? b.source : b.source.nativePath ? native.readFile(b.source.nativePath, b.name) : b.source.getFile());
 export const canPickDirectory = () => typeof window.showDirectoryPicker === 'function';
