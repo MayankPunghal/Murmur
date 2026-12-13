@@ -46,14 +46,14 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -PversionCode=${{ github.run_number }} -PversionName=1.0.${{ github.run_number }}
       - name: Name the APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk Murmur-android.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "Murmur-1.0.${{ github.run_number }}.apk"
       - uses: actions/upload-artifact@v4
-        with: { name: Murmur-android, path: Murmur-android.apk }
+        with: { name: Murmur-android, path: Murmur-1.0.${{ github.run_number }}.apk }
       - name: Publish as the rolling "android-latest" release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete android-latest --yes --cleanup-tag || true
-          gh release create android-latest Murmur-android.apk --prerelease --target "$GITHUB_SHA" \
-            --title "Murmur for Android (latest build)" \
+          gh release create android-latest "Murmur-1.0.${{ github.run_number }}.apk" --prerelease --target "$GITHUB_SHA" \
+            --title "Murmur for Android 1.0.${{ github.run_number }} (latest build)" \
             --notes "APK of the latest main build. Install it by opening this file on your phone and allowing installs from your browser. Built from commit $GITHUB_SHA."

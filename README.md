@@ -269,7 +269,7 @@ Every push to `main` runs [`release.yml`](.github/workflows/release.yml): tests,
 
 ## Android app
 
-Grab `Murmur-android.apk` from the [android-latest release](https://github.com/MayankPunghal/Murmur/releases/tag/android-latest), open it on the phone and allow installs from your browser. It is the same app in a native shell, plus:
+Grab the APK (named `Murmur-1.0.N.apk`) from the [android-latest release](https://github.com/MayankPunghal/Murmur/releases/tag/android-latest), open it on the phone and allow installs from your browser. It is the same app in a native shell, plus:
 
 - **Overnight conversion that keeps running.** A foreground service with a notification and a CPU wake lock keeps the process alive when the screen turns off. The app also asks Android to exempt it from battery optimisation.
 - **Scan this phone.** With "All files access" allowed, one tap lists every EPUB, PDF and other book in shared storage.
