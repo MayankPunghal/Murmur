@@ -13,6 +13,7 @@ import { fmtDuration, fmtBytes } from '../lib/util.js';
 import { renderState } from '../lib/synth.js';
 import { overnight, startOvernight, stopOvernight, wakeLockSupported } from '../lib/overnight.js';
 import { ACCEPT } from '../lib/formats.js';
+import { pack, refreshPack } from '../lib/voicepack.js';
 import { isNative, native } from '../lib/native.js';
 import { scanDevice, scanDirectoryHandle, scanFileList, fileOf, canPickDirectory } from '../lib/scan.js';
 
@@ -21,8 +22,12 @@ const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Late nigh
 export function EngineCard() {
   const e = useStore(engineState);
   const s = useStore(settings, (x) => x.engine);
+  const pk = useStore(pack);
+  useEffect(() => { refreshPack(); }, []);
   if (isMock() || s !== 'kokoro' || e.status === 'ready') return null;
   const loading = e.status === 'loading';
+  // the model is already on this device: nothing to install, it starts by itself
+  if (!loading && e.status !== 'error' && pk.modelBytes > 1e6) return null;
   return html`<div class="setup">
     <div class="ic"><${Icon} n="voice" /></div>
     <div class="grow">
