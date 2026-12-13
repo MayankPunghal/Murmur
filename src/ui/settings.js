@@ -4,7 +4,7 @@ import { Slider, Toggle } from './components.js';
 import { useStore } from '../lib/store.js';
 import { settings, setSetting, applyPreset, PRESETS, VOICES, DEFAULTS } from '../lib/settings.js';
 import { player, reflow, replan, applyEq } from '../lib/player.js';
-import { engineState, loadEngine, isMock, setGpuLoad } from '../lib/tts/engine.js';
+import { engineState, loadEngine, isMock, setGpuLoad, retryGpu } from '../lib/tts/engine.js';
 import * as db from '../lib/db.js';
 import { fmtBytes } from '../lib/util.js';
 import { openSheet, toast } from './ui-state.js';
@@ -80,7 +80,7 @@ export function SettingsView() {
         ${isMock() ? null : e.status === 'loading' ? html`<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>` : pk.modelBytes > 1e6 || e.status === 'ready'
           ? html`<button class="btn danger sm" onClick=${async () => { if (confirm('Delete the voice model? Nothing can be read aloud until you download it again. Your books and audio stay.')) { await deleteModel(); await refreshPack(); toast('Voice model deleted'); } }}>Delete</button>`
           : html`<button class="btn primary sm" onClick=${() => loadEngine(settings.get()).then(refreshPack).catch((x) => toast(x.message))}>Download</button>`}</div>
-      ${e.fellBack && html`<div class="opt"><div class="l"><span style="color:var(--accent)">GPU unavailable here, using CPU instead.</span></div></div>`}
+      ${e.status === 'ready' && e.device !== 'webgpu' && !isMock() ? html`<div class="opt"><div class="l"><b>${e.fellBack ? 'GPU could not start' : 'Running on the CPU'}</b><span>${e.fellBack ? e.fellBack.slice(0, 140) : 'The GPU is switched off.'} · ${e.threads || 1} thread${e.threads > 1 ? 's' : ''}${e.isolated ? '' : ' (not isolated, slower)'}</span></div>${s.device === 'webgpu' ? html`<button class="btn sec sm" onClick=${() => retryGpu().then(refreshPack).catch((x) => toast(x.message))}>Retry</button>` : null}</div>` : null}
       <div class="opt"><div class="l"><b>Offline voices</b><span>${have} of ${nVoices} downloaded${have ? ' · ' + fmtBytes(pk.voiceBytes) : ''}. Others download when first used.</span></div>
         ${dl ? html`<span class="dim" style="font-size:13px">${dl.done}/${dl.total}</span>` : have < nVoices ? html`<button class="btn sec sm" onClick=${getAll}>Download all</button>` : html`<button class="btn danger sm" onClick=${rmAll}>Delete all</button>`}</div>
       ${have > 0 && have < nVoices && !dl ? html`<button class="opt" onClick=${rmAll}><div class="l"><span style="color:var(--bad)">Delete downloaded voices</span></div></button>` : null}
@@ -91,6 +91,9 @@ export function SettingsView() {
         <div class="seg" style="margin:0">${[['q8', 'Compact'], ['fp16', 'Balanced'], ['fp32', 'Studio']].map(([k, l]) => html`<button class=${s.quality === k ? 'on' : ''} onClick=${() => { setSetting({ quality: k, device: k === 'fp32' ? 'webgpu' : s.device }); toast('Applies the next time the voice engine starts'); }}>${l}</button>`)}</div></div>
       <div class="opt"><div class="l"><b>Use the phone's own voice</b><span>No download, but it stops when the screen is off</span></div><${Toggle} on=${s.engine === 'system'} label="System voice" onChange=${(on) => { setSetting({ engine: on ? 'system' : 'kokoro' }); replan(); }} /></div>
     </div>
+
+    <div class="gtitle">Help</div>
+    <div class="group"><button class="opt" onClick=${() => openSheet('diagnostics')}><div class="l"><b>Diagnostics</b><span>Export a log to share when something is slow or stuck</span></div><span class="faint">Open</span></button></div>
 
     <div class="gtitle">Privacy</div>
     <div class="group"><div class="opt"><span style="color:var(--good)"><${Icon} n="shield" size="24" /></span><div class="l"><b>100% on-device</b><span>Books, voices and audio stay on this phone. The only network request is the one-time voice model download. No accounts, no analytics.</span></div></div></div>

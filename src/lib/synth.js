@@ -3,6 +3,7 @@ import * as db from './db.js';
 import { buildSegments, segSig } from './text.js';
 import { settings, dictVersion } from './settings.js';
 import { getBook, getParas, includedChapters, firstIncluded } from './library.js';
+import { log } from './log.js';
 import { synth, loadEngine, PRIO, engineState, isMock, cancelTag, probe } from './tts/engine.js';
 import { SR, toInt16, fromInt16 } from './audio.js';
 import { createStore } from './store.js';
@@ -119,6 +120,7 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
     setJob(bookId, { running: true, phase: 'planning', chDone: 0, chTotal: list.length, segDone: 0, segTotal: 0, error: null, startedAt: Date.now() });
     for (const [k, ch] of list.entries()) { const p = await getPlan(bookId, ch); plans.push(p); totalSegs += Math.max(0, p.segs.length - p.have - (k === 0 ? Math.min(fromSeg, p.segs.length) : 0)); }
     setJob(bookId, { segTotal: totalSegs, phase: 'rendering' });
+    log('render', 'start', { book: book?.title, chapters: list.length, segs: totalSegs, fromSeg });
     const t0 = Date.now();
     try {
       for (let k = 0; k < plans.length && !job.cancel; k++) {
@@ -130,6 +132,7 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
           if (job.cancel) break;
           await ensureSeg(p, i, PRIO.BACKGROUND, tag);
           doneSegs++;
+          if (doneSegs % 25 === 0) log('render', 'progress', { done: doneSegs, of: totalSegs, ch: list[k], rtf: +(engineState.get().rtf || 0).toFixed(2) });
           if (doneSegs % 3 === 0 || doneSegs === totalSegs) {
             const el = (Date.now() - t0) / 1000;
             setJob(bookId, { segDone: doneSegs, eta: doneSegs ? (el / doneSegs) * (totalSegs - doneSegs) : 0, ch: list[k] });
@@ -139,8 +142,10 @@ export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
       }
       await measureChapters(bookId);
       setJob(bookId, { running: false, phase: job.cancel ? 'paused' : 'done', segDone: doneSegs });
+      log('render', job.cancel ? 'paused' : 'done', { done: doneSegs });
     } catch (e) {
       setJob(bookId, { running: false, phase: 'error', error: e.message === 'cancelled' ? null : e.message });
+      log('render', 'error', e.message);
     } finally { jobs.delete(bookId); }
   })();
 }

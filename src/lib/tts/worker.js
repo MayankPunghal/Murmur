@@ -4,6 +4,7 @@ import { env } from '@huggingface/transformers';
 
 let tts = null;
 const post = (m, tr) => self.postMessage(m, tr || []);
+const L = (msg, d) => post({ t: 'log', msg, d });
 
 async function init({ ortBase, device, dtype }) {
   env.allowLocalModels = false;
@@ -17,13 +18,17 @@ async function init({ ortBase, device, dtype }) {
   };
   const load = (d, q) => KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: q, device: d, progress_callback });
   let used = { device, dtype };
+  L('init', { device, dtype, webgpuInWorker: 'gpu' in self.navigator, isolated: !!self.crossOriginIsolated, threads: env.backends.onnx.wasm.numThreads, cores: self.navigator.hardwareConcurrency });
+  const t0 = Date.now();
   try {
     if (device === 'webgpu' && !('gpu' in self.navigator)) throw new Error('WebGPU unavailable');
     tts = await load(device, device === 'webgpu' && dtype === 'q8' ? 'fp32' : dtype);
     // warm-up (also verifies the backend really works)
     await tts.generate('Ready.', { voice: 'af_heart', speed: 1 });
+    L('engine ready', { device, ms: Date.now() - t0 });
   } catch (e) {
-    if (device === 'webgpu') { used = { device: 'wasm', dtype: 'q8', fellBack: String(e?.message || e) }; tts = await load('wasm', 'q8'); await tts.generate('Ready.', { voice: 'af_heart', speed: 1 }); }
+    L('first attempt failed', { device, error: String(e?.message || e), stack: String(e?.stack || '').split('\n').slice(0, 3).join(' | ') });
+    if (device === 'webgpu') { used = { device: 'wasm', dtype: 'q8', fellBack: String(e?.message || e) }; tts = await load('wasm', 'q8'); await tts.generate('Ready.', { voice: 'af_heart', speed: 1 }); L('fallback ready', { device: 'wasm', ms: Date.now() - t0 }); }
     else throw e;
   }
   post({ t: 'ready', ...used, threads: env.backends.onnx.wasm.numThreads, isolated: !!self.crossOriginIsolated });

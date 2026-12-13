@@ -5,6 +5,7 @@ import { createStore } from './store.js';
 import { settings } from './settings.js';
 import { getBook, patchBook, nextIncluded, firstIncluded, includedChapters, getParas, pageOf, generatedCover } from './library.js';
 import { getPlan, ensureSeg, renderAhead, secPerChar, isRendered } from './synth.js';
+import { log } from './log.js';
 import { PRIO, engineState, probe as probeEngine } from './tts/engine.js';
 import { shape } from './wsola.js';
 import { SR } from './audio.js';
@@ -143,6 +144,7 @@ async function pump(myEpoch) {
 }
 
 function fail(e) {
+  log('player', 'error', e?.message || e);
   console.error(e);
   wantPlay = false; stopSources();
   player.set({ status: 'paused', error: friendlyError(e) });
@@ -231,6 +233,7 @@ export async function play() {
   try { await ctx.resume(); audioEl.play().catch(() => { try { master.disconnect(dest); master.connect(ctx.destination); } catch {} }); } catch {}
   master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setValueAtTime(1, ctx.currentTime);
   wantPlay = true;
+  log('player', 'play', { ch: cursor.ch, seg: cursor.seg });
   if (S().engine === 'system') { return sysPlay(); }
   restartPump();
   setStatus('buffering');

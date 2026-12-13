@@ -9,6 +9,8 @@ import { engineState, loadEngine, isMock } from '../lib/tts/engine.js';
 import { previewVoice, stopPreview, invalidatePlans, exportChapterWav } from '../lib/synth.js';
 import { Avatar, change } from './settings.js';
 import { ReaderSettingsSheet, ReaderChaptersSheet } from './reader.js';
+import { logLines, clearLog, buildReport, shareText, copyText } from '../lib/log.js';
+import { renderState } from '../lib/synth.js';
 import { pack, refreshPack, downloadVoices, deleteVoice } from '../lib/voicepack.js';
 import { closeOverlay, toast, navigate } from './ui-state.js';
 import { fmtDuration, fmtTime, fmtBytes } from '../lib/util.js';
@@ -133,4 +135,18 @@ export function BookMenuSheet({ id }) {
   </${Sheet}>`;
 }
 
-export const SHEETS = { readerSettings: ReaderSettingsSheet, readerChapters: ReaderChaptersSheet, voices: VoicesSheet, speed: SpeedSheet, sleep: SleepSheet, chapters: ChaptersSheet, page: PageSheet, dictionary: DictionarySheet, bookMenu: BookMenuSheet };
+export function DiagnosticsSheet() {
+  const [lines, setLines] = useState(logLines(60));
+  const run = async (how) => {
+    const text = await buildReport({ settings: settings.get(), engine: engineState.get(), library: library.get(), pack: pack.get(), jobs: renderState.get().byBook });
+    if (how === 'copy') toast((await copyText(text)) ? 'Log copied' : 'Could not copy');
+    else { const r = await shareText(text); if (r === 'copied') toast('Log copied to clipboard'); else if (r === 'downloaded') toast('Log saved to Downloads'); }
+  };
+  return html`<${Sheet} title="Diagnostics" onClose=${closeOverlay} full>
+    <div class="page-pad dim" style="font-size:13px;margin:0 0 10px">Export a log to see what the voice engine and renderer are doing. It contains device info, settings and events, never your books' text. Nothing is sent anywhere unless you share it.</div>
+    <div class="row gap8" style="padding:0 16px 12px"><button class="btn primary sm" onClick=${() => run('share')}>Export log</button><button class="btn sec sm" onClick=${() => run('copy')}>Copy</button><button class="btn sec sm" onClick=${() => setLines(logLines(60))}>Refresh</button><button class="btn danger sm" onClick=${() => { clearLog(); setLines([]); toast('Log cleared'); }}>Clear</button></div>
+    <pre style="margin:0 16px 16px;padding:12px;border-radius:14px;background:var(--card2);font-size:10.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;color:var(--dim)">${lines.length ? lines.join('\n') : 'No events yet.'}</pre>
+  </${Sheet}>`;
+}
+
+export const SHEETS = { diagnostics: DiagnosticsSheet, readerSettings: ReaderSettingsSheet, readerChapters: ReaderChaptersSheet, voices: VoicesSheet, speed: SpeedSheet, sleep: SleepSheet, chapters: ChaptersSheet, page: PageSheet, dictionary: DictionarySheet, bookMenu: BookMenuSheet };

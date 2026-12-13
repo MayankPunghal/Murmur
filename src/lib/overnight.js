@@ -1,4 +1,5 @@
 // "Convert whole library": renders every book one after another and keeps the screen awake so the phone does not freeze the page.
+import { log } from './log.js';
 import { createStore } from './store.js';
 import { library } from './library.js';
 import { settings } from './settings.js';
@@ -21,6 +22,7 @@ export async function startOvernight() {
   if (overnight.get().running) return;
   stop = false;
   localStorage.setItem(FLAG, '1');
+  log('overnight', 'start');
   const queue = library.get().books.filter((b) => b.chapters?.some((c) => c.include));
   overnight.set({ running: true, index: 0, total: queue.length, title: '', done: 0, failed: [], finished: false });
   await acquire();
@@ -39,6 +41,7 @@ export async function startOvernight() {
   localStorage.removeItem(FLAG);
   if (isNative()) native.keepAliveStop();
   try { await lock?.release(); } catch {}
+  log('overnight', stop ? 'stopped' : 'finished', overnight.get());
   overnight.set({ running: false, finished: !stop, title: '' });
   if (!stop && 'Notification' in window && Notification.permission === 'granted') new Notification('Murmur', { body: 'Your library is ready to listen offline.' });
 }

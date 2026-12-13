@@ -1,6 +1,7 @@
 // Main-thread TTS manager: one synthesis in flight, priority queue, cancellation, speed telemetry.
 import { createStore } from '../store.js';
 import { SR, trimSilence, normalize } from '../audio.js';
+import { log } from '../log.js';
 
 export const PRIO = { NOW: 0, SOON: 1, BACKGROUND: 2 };
 export const engineState = createStore({ status: 'idle', progress: 0, device: null, dtype: null, message: '', rtf: 0, threads: 0, isolated: false, fellBack: '' });
@@ -11,7 +12,7 @@ const pending = new Map();   // id -> {resolve,reject,tag,startedAt,chars}
 const queue = [];            // [{prio, seq, job}]
 let busy = false;
 let mockMode = false;
-let coolTimer = null, coolUntil = 0;
+let coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
 const REST = { low: 3.0, balanced: 1.5, full: 0 };
 /** The player tells the engine whether audio is playing and how many seconds are already scheduled, so it can back off when there is plenty. */
@@ -37,6 +38,7 @@ function mockSynth(text, speed) {
 }
 
 export async function loadEngine(s) {
+  lastSettings = s;
   setGpuLoad(s.gpuLoad);
   const key = `${s.engine}|${s.device}|${s.quality}`;
   if (isMock()) { mockMode = true; engineState.set({ status: 'ready', progress: 1, device: 'mock', dtype: 'mock', message: 'Demo voice (no model)' }); return; }
@@ -44,6 +46,7 @@ export async function loadEngine(s) {
   if (loadPromise && loadedKey === key) return loadPromise;
   if (worker) { worker.terminate(); worker = null; }
   loadedKey = key;
+  log('engine', 'loading', { device: s.device, quality: s.quality });
   engineState.set({ status: 'loading', progress: 0, message: 'Preparing voice engine…', fellBack: '' });
   const base = new URL('ort/', document.baseURI).href;
   worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
@@ -52,14 +55,20 @@ export async function loadEngine(s) {
       const m = ev.data;
       if (m.t === 'progress') {
         if (m.total) engineState.set({ progress: m.loaded / m.total, message: `Downloading voice model… ${Math.round((m.loaded / m.total) * 100)}%` });
+      } else if (m.t === 'log') {
+        log('worker', m.msg, m.d);
       } else if (m.t === 'ready') {
+        log('engine', 'ready', { device: m.device, dtype: m.dtype, threads: m.threads, isolated: m.isolated, fellBack: m.fellBack || '' });
+        restarts = 0;
         engineState.set({ status: 'ready', progress: 1, device: m.device, dtype: m.dtype, message: '', threads: m.threads, isolated: m.isolated, fellBack: m.fellBack || '' });
         resolve(); pump();
       } else if (m.t === 'error') {
+        log('engine', 'error', m.message);
         engineState.set({ status: 'error', message: m.message });
         loadPromise = null; reject(new Error(m.message));
       } else if (m.t === 'audio' || m.t === 'fail') {
         const p = pending.get(m.id); if (!p) return;
+        clearTimeout(p.wd);
         pending.delete(m.id);
         busy = false;
         if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && !(probe.playing() && probe.ahead() < 6)) {
@@ -70,6 +79,7 @@ export async function loadEngine(s) {
           const secs = m.pcm.length / m.sr, wall = (performance.now() - p.startedAt) / 1000;
           const r = secs / Math.max(0.001, wall), cur = engineState.get().rtf;
           engineState.set({ rtf: cur ? cur * 0.8 + r * 0.2 : r });
+          if (wall > 12) log('engine', 'slow sentence', { sec: +wall.toFixed(1), chars: p.text.length, audio: +secs.toFixed(1) });
           p.resolve(m.pcm);
         } else p.reject(new Error(m.message));
         pump();
@@ -79,6 +89,28 @@ export async function loadEngine(s) {
     worker.postMessage({ t: 'init', ortBase: base, device: s.device, dtype: s.quality });
   });
   return loadPromise;
+}
+
+/** Restart a stuck engine and re-queue whatever it was working on. */
+export function restartEngine() {
+  if (!lastSettings || restarts >= 3) { log('engine', 'restart skipped', { restarts }); return; }
+  restarts++;
+  const jobs = [...pending.values()]; pending.clear(); busy = false;
+  jobs.forEach((j) => { clearTimeout(j.wd); queue.push({ prio: j.prio, seq: j.id, job: j }); });
+  if (worker) { worker.terminate(); worker = null; }
+  loadPromise = null; loadedKey = '';
+  engineState.set({ status: 'idle', message: '' });
+  loadEngine(lastSettings).catch((e) => log('engine', 'restart failed', e.message));
+}
+
+/** Retry the GPU after a fallback (or after changing the setting). */
+export function retryGpu() {
+  const s = lastSettings || {};
+  log('engine', 'retrying GPU');
+  if (worker) { worker.terminate(); worker = null; }
+  loadPromise = null; loadedKey = '';
+  engineState.set({ status: 'idle', message: '' });
+  return loadEngine({ ...s, device: 'webgpu' });
 }
 
 /** Stop the voice engine and free its memory (used before deleting the model). */
@@ -114,6 +146,8 @@ function pump() {
     return;
   }
   pending.set(job.id, job);
+  clearTimeout(job.wd);
+  job.wd = setTimeout(() => { log('engine', 'sentence took over 90 s, restarting the voice engine', { chars: job.text.length }); restartEngine(); }, 90000);
   worker.postMessage({ t: 'gen', id: job.id, text: job.text, voice: job.voice, speed: job.speed });
 }
 

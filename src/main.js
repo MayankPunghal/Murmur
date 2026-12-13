@@ -1,3 +1,4 @@
+import { log } from './lib/log.js';
 import { resumeOvernightIfNeeded } from './lib/overnight.js';
 import './styles/app.css';
 import { render } from 'preact';
@@ -15,6 +16,7 @@ import * as db from './lib/db.js';
 render(html`<${App} />`, document.getElementById('app'));
 
 (async () => {
+  log('app', 'start', { v: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev' });
   persist();
   const books = await loadLibrary();
   // restore the last session paused, so the mini-player is ready
