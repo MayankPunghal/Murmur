@@ -64,7 +64,7 @@ export async function loadEngine(s) {
     worker.onmessage = (ev) => {
       const m = ev.data;
       if (m.t === 'progress') {
-        if (m.total) engineState.set({ progress: m.loaded / m.total, message: `Downloading voice model… ${Math.round((m.loaded / m.total) * 100)}%` });
+        if (m.total) engineState.set({ progress: m.loaded / m.total, message: m.loaded >= m.total ? 'Starting the voice engine…' : `Downloading voice model… ${Math.round((m.loaded / m.total) * 100)}%` });
       } else if (m.t === 'log') {
         log('worker', m.msg, m.d);
       } else if (m.t === 'ready') {

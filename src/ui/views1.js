@@ -27,7 +27,7 @@ export function EngineCard() {
   if (isMock() || s !== 'kokoro' || e.status === 'ready') return null;
   const loading = e.status === 'loading';
   // the model is already on this device: nothing to install, it starts by itself
-  if (!loading && e.status !== 'error' && pk.modelBytes > 1e6) return null;
+  if (e.status !== 'error' && (pk.modelBytes > 1e6 || localStorage.getItem('murmur.engine'))) return null;
   return html`<div class="setup">
     <div class="ic"><${Icon} n="voice" /></div>
     <div class="grow">
