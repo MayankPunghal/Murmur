@@ -225,3 +225,5 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
   #app { max-width: 560px; margin: 0 auto; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
   body { background: #000; }
 }
+.check { width: 22px; height: 22px; border-radius: 7px; border: 2px solid var(--faint); display: grid; place-items: center; flex: none; transition: all .15s; color: #1a1205; }
+.check.on { background: var(--accent); border-color: var(--accent); } .check svg { width: 16px; height: 16px; }

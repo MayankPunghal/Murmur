@@ -11,6 +11,8 @@ import { navigate, openNowPlaying, toast } from './ui-state.js';
 import { runImport, takeSharedFiles } from './importer.js';
 import { fmtDuration, fmtBytes } from '../lib/util.js';
 import { renderState } from '../lib/synth.js';
+import { ACCEPT } from '../lib/formats.js';
+import { scanDirectoryHandle, scanFileList, fileOf, canPickDirectory } from '../lib/scan.js';
 
 const greet = () => { const h = new Date().getHours(); return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; };
 
@@ -102,6 +104,52 @@ export function LibraryView() {
   </div>`;
 }
 
+
+function Finder() {
+  const [state, setState] = useState(null);   // {phase:'scanning'|'done', books, skipped, root}
+  const [sel, setSel] = useState(new Set());
+  const [flt, setFlt] = useState('all');
+  const input = useRef();
+  const { books: lib } = useStore(library);
+  const have = useMemo(() => new Set(lib.map((b) => (b.fileName || '').toLowerCase() + b.fileSize)), [lib]);
+  const isHave = (b) => have.has(b.name.toLowerCase() + b.size);
+  const done = (res, root) => { setState({ phase: 'done', ...res, root }); setSel(new Set(res.books.filter((b) => !isHave(b) && (b.kind === 'epub' || b.kind === 'pdf')).map((b) => b.id))); setFlt('all'); };
+  const pick = async () => {
+    if (canPickDirectory()) {
+      try { const dir = await window.showDirectoryPicker({ mode: 'read' }); setState({ phase: 'scanning', n: 0 }); done(await scanDirectoryHandle(dir, { onProgress: (n) => setState({ phase: 'scanning', n }) }), dir.name); }
+      catch (e) { if (e.name !== 'AbortError') { toast(e.message); setState(null); } else setState(null); }
+    } else input.current.click();
+  };
+  const fromInput = (e) => { const fl = [...e.target.files]; e.target.value = ''; if (!fl.length) return; setState({ phase: 'scanning', n: 0 }); setTimeout(() => done(scanFileList(fl), (fl[0].webkitRelativePath || '').split('/')[0] || 'folder'), 30); };
+  const shown = state?.books?.filter((b) => flt === 'all' || (flt === 'other' ? !['epub', 'pdf'].includes(b.kind) : b.kind === flt)) || [];
+  const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const go = async () => {
+    const chosen = state.books.filter((b) => sel.has(b.id));
+    setState(null);
+    const files = []; for (const b of chosen) { try { files.push(await fileOf(b)); } catch {} }
+    runImport(files);
+  };
+  return html`<div class="job" style="margin-top:12px">
+    <div class="row gap12"><div style="width:44px;height:44px;border-radius:14px;background:rgba(255,179,64,.14);color:var(--accent);display:grid;place-items:center;flex:none"><${Icon} n="search" size="24" /></div>
+      <div class="grow"><b>Find books on this device</b><div class="dim" style="font-size:12.5px">Pick a folder and Murmur lists every EPUB, PDF and other book inside it, including subfolders.</div></div></div>
+    <input ref=${input} type="file" webkitdirectory directory multiple hidden onChange=${fromInput} />
+    ${!state && html`<div style="margin-top:12px"><button class="btn primary sm" onClick=${pick}><${Icon} n="search" />Scan a folder</button></div>`}
+    ${state?.phase === 'scanning' && html`<div class="row gap8 dim" style="margin-top:12px;font-size:13px"><div class="spinner" style="width:16px;height:16px;border-width:2px"></div>Looking for books… ${state.n ? state.n + ' found' : ''}</div>`}
+    ${state?.phase === 'done' && html`<div class="fade-in" style="margin-top:12px">
+      <div style="font-weight:650">${state.books.length ? `Found ${state.books.length} ${state.books.length === 1 ? 'book' : 'books'} in “${state.root}”` : `No books found in “${state.root}”`}</div>
+      ${state.skipped.length ? html`<div class="faint" style="font-size:12.5px;margin-top:2px">${state.skipped.length} Kindle/comic ${state.skipped.length === 1 ? 'file was' : 'files were'} skipped (not readable). Convert to EPUB with Calibre.</div>` : null}
+      ${state.books.length > 0 && html`
+        <div class="chips" style="padding:10px 0 6px">${[['all', 'All'], ['epub', 'EPUB'], ['pdf', 'PDF'], ['other', 'Other']].map(([k, l]) => html`<button class="chip ${flt === k ? 'on' : ''}" onClick=${() => setFlt(k)}>${l}</button>`)}</div>
+        <div class="row gap8" style="margin-bottom:6px"><button class="btn sec sm" onClick=${() => setSel(new Set(shown.filter((b) => !isHave(b)).map((b) => b.id)))}>Select all shown</button><button class="btn sec sm" onClick=${() => setSel(new Set())}>None</button></div>
+        <div style="max-height:46vh;overflow:auto;margin:0 -14px" class="scroll">${shown.map((b) => html`<div class="track" style="padding:9px 14px" onClick=${() => !isHave(b) && toggle(b.id)}>
+          <div class="check ${sel.has(b.id) ? 'on' : ''}" style=${isHave(b) ? 'opacity:.35' : ''}>${sel.has(b.id) && html`<${Icon} n="check" />`}</div>
+          <div class="grow"><div class="tt ell" style="font-size:14px">${b.name.replace(/\.[^.]+$/, '')}</div><div class="ss"><span class="badge">${b.label}</span><span>${(b.size / 1048576).toFixed(1)} MB</span>${isHave(b) ? html`<span class="badge good">In library</span>` : null}<span class="ell faint" style="max-width:40%">${b.path.split('/').slice(-2, -1)[0] || ''}</span></div></div></div>`)}</div>
+        <div class="row gap8" style="margin-top:12px"><button class="btn primary" style="flex:1" disabled=${!sel.size} onClick=${go}>Import ${sel.size} ${sel.size === 1 ? 'book' : 'books'}</button><button class="btn sec" onClick=${() => setState(null)}>Cancel</button></div>`}
+      ${!state.books.length && html`<button class="btn sec sm" style="margin-top:10px" onClick=${pick}>Try another folder</button>`}
+    </div>`}
+  </div>`;
+}
+
 export function ImportView({ query }) {
   const jobs = useStore(importJobs, (s) => s.jobs);
   const [over, setOver] = useState(false);
@@ -111,13 +159,14 @@ export function ImportView({ query }) {
   const go = (files) => files.length && runImport(files);
   return html`<div class="view scroll ${p ? 'has-mini' : ''}"
       onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); go([...e.dataTransfer.files]); }}>
-    <div class="page-pad"><h1 class="title">Add books</h1><div class="dim">EPUB or text-based PDF. Files never leave your device.</div></div>
+    <div class="page-pad"><h1 class="title">Add books</h1><div class="dim">EPUB, PDF, Word, FB2, HTML, Markdown and text. Files never leave your device.</div></div>
+    <${Finder} />
     <div class="dropzone ${over ? 'over' : ''}">
       <div style="width:64px;height:64px;border-radius:20px;background:rgba(255,179,64,.14);color:var(--accent);display:grid;place-items:center;margin:0 auto 14px"><${Icon} n="download" size="30" /></div>
       <div style="font-weight:700;font-size:17px">Drop files here</div>
-      <div class="dim" style="margin:4px 0 18px">or choose from Files, Downloads or Google Drive</div>
+      <div class="dim" style="margin:4px 0 6px">or choose from Files, Downloads or Google Drive</div><div class="faint" style="margin:0 20px 16px;font-size:12.5px">Tip: in your phone's file picker, tap the search icon and type <b>.epub</b> to list every EPUB on the device, then select them all.</div>
       <button class="btn primary" onClick=${() => input.current.click()}><${Icon} n="file" />Choose files</button>
-      <input ref=${input} type="file" accept=".epub,.pdf,application/epub+zip,application/pdf" multiple hidden onChange=${(e) => { go([...e.target.files]); e.target.value = ''; }} />
+      <input ref=${input} type="file" accept=${ACCEPT} multiple hidden onChange=${(e) => { go([...e.target.files]); e.target.value = ''; }} />
     </div>
     ${jobs.map((j) => html`<div class="job fade-in">
       <div class="row gap12"><div class="grow"><div class="ell" style="font-weight:650">${j.book?.title || j.name}</div><div class="dim" style="font-size:12.5px">${j.phase}</div></div>

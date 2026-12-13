@@ -2,6 +2,7 @@
 import * as db from './db.js';
 import { createStore } from './store.js';
 import { parseEpub } from './epub.js';
+import { detectKind, parseAny, extOf, UNSUPPORTED_EXT } from './formats.js';
 import { uid } from './util.js';
 import { dominantColor, generatedCover, generatedColor } from './art.js';
 
@@ -37,20 +38,17 @@ async function shrinkCover(blob, max = 640) {
 
 const ESTIMATE_WPP = 275;
 
-function sniff(buf) {
-  const u = new Uint8Array(buf.slice(0, 5));
-  if (u[0] === 0x50 && u[1] === 0x4b) return 'epub';
-  if (u[0] === 0x25 && u[1] === 0x50 && u[2] === 0x44 && u[3] === 0x46) return 'pdf';
-  return null;
-}
-
 export async function importFile(file, onProgress = () => {}) {
   const buf = await file.arrayBuffer();
-  const kind = sniff(buf) || (/\.pdf$/i.test(file.name) ? 'pdf' : /\.epub$/i.test(file.name) ? 'epub' : null);
-  if (!kind) throw new Error('Unsupported file. Choose an EPUB or a text-based PDF.');
+  const kind = await detectKind(buf, file.name);
+  if (!kind) {
+    const e = extOf(file.name);
+    throw new Error(UNSUPPORTED_EXT.includes(e) ? `.${e} files (Kindle and comic formats) can't be read. Convert the book to EPUB first, for example with Calibre.` : 'Unsupported file. Murmur reads EPUB, PDF, Word, FB2, HTML, Markdown and text files.');
+  }
   let parsed;
   if (kind === 'epub') parsed = await parseEpub(buf, onProgress);
-  else { const { parsePdf } = await import('./pdf.js'); parsed = await parsePdf(buf, { fileName: file.name, onProgress }); }
+  else if (kind === 'pdf') { const { parsePdf } = await import('./pdf.js'); parsed = await parsePdf(buf, { fileName: file.name, onProgress }); }
+  else parsed = await parseAny(buf, file.name, kind, onProgress);
   onProgress({ phase: 'saving' });
 
   // Drop sections that carry no text at all

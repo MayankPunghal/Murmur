@@ -22,7 +22,7 @@ const etype = (el) => (attr(el, 'epub:type') || attr(el, 'type') || '') + ' ' + 
 const q = (root, sel) => Array.from(root.querySelectorAll(sel));
 const localName = (el) => (el.localName || el.nodeName || '').toLowerCase().replace(/^.*:/, '');
 
-function parseDoc(str, type) {
+export function parseDoc(str, type) {
   const p = new DOMParser();
   let d = p.parseFromString(str, type);
   if (type.includes('xml') && (d.querySelector?.('parsererror') || !d.documentElement)) d = p.parseFromString(str, 'text/html');
@@ -125,7 +125,7 @@ function pageLabel(n) {
 }
 const hasBlockChild = (el) => Array.from(el.children || []).some((c) => BLOCK.has(localName(c)) && localName(c) !== 'br');
 
-function extractDoc(doc, path) {
+export function extractDoc(doc, path) {
   const body = doc.querySelector('body') || doc.documentElement;
   const ctx = { page: null, pendingIds: [] };
   const paras = [];

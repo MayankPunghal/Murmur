@@ -20,10 +20,10 @@
     "action": "./share-target",
     "method": "POST",
     "enctype": "multipart/form-data",
-    "params": { "files": [{ "name": "book", "accept": ["application/epub+zip", ".epub", "application/pdf", ".pdf"] }] }
+    "params": { "files": [{ "name": "book", "accept": ["application/epub+zip", ".epub", "application/pdf", ".pdf", ".docx", ".fb2", ".html", ".htm", ".md", ".txt"] }] }
   },
   "file_handlers": [
-    { "action": "./?open=file", "accept": { "application/epub+zip": [".epub"], "application/pdf": [".pdf"] } }
+    { "action": "./?open=file", "accept": { "application/epub+zip": [".epub"], "application/pdf": [".pdf"], "text/plain": [".txt", ".md"], "text/html": [".html", ".htm"], "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"], "application/x-fictionbook+xml": [".fb2"] } }
   ],
   "shortcuts": [
     { "name": "Continue listening", "url": "./?action=resume", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
