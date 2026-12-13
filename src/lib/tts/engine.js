@@ -19,9 +19,10 @@ for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'
 const tickFrame = (t) => { if (lastFrame) frameMs = frameMs * 0.9 + Math.min(200, t - lastFrame) * 0.1; lastFrame = t; requestAnimationFrame(tickFrame); };
 requestAnimationFrame(tickFrame);
 document.addEventListener('visibilitychange', () => { lastFrame = 0; });
-const uiBusy = () => document.visibilityState === 'visible' && (performance.now() - lastInput < 4000 || frameMs > 28);
+const uiBusy = () => document.visibilityState === 'visible';
+const restScale = () => (frameMs > 28 ? 2 : 1);
 export const stats = { genMs: 0, restMs: 0, jobs: 0 };
-let coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
+let lastRestart = 0, coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
 const REST = { low: 3.0, balanced: 1.5, full: 0 };
 /** The player tells the engine whether audio is playing and how many seconds are already scheduled, so it can back off when there is plenty. */
@@ -82,7 +83,7 @@ export async function loadEngine(s) {
         busy = false;
         if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && uiBusy() && !(probe.playing() && probe.ahead() < 6)) {
           // rest after background/prefetch work; an urgent request cancels the rest (see synth())
-          const rest = (performance.now() - p.startedAt) * restFactor;
+          const rest = Math.min(6000, (performance.now() - p.startedAt) * restFactor * restScale());
           coolUntil = performance.now() + rest; stats.restMs += rest;
         }
         if (m.t === 'audio') {
@@ -104,8 +105,8 @@ export async function loadEngine(s) {
 
 /** Restart a stuck engine and re-queue whatever it was working on. */
 export function restartEngine() {
-  if (!lastSettings || restarts >= 3) { log('engine', 'restart skipped', { restarts }); return; }
-  restarts++;
+  if (!lastSettings || restarts >= 3 && performance.now() - (lastRestart || 0) < 600000) { log('engine', 'restart skipped', { restarts }); return; }
+  restarts++; lastRestart = performance.now();
   const jobs = [...pending.values()]; pending.clear(); busy = false;
   jobs.forEach((j) => { clearTimeout(j.wd); queue.push({ prio: j.prio, seq: j.id, job: j }); });
   if (worker) { worker.terminate(); worker = null; }

@@ -11,7 +11,7 @@ import { closeOverlay, openSheet } from './ui-state.js';
 import { fmtTime } from '../lib/util.js';
 
 const FONTS = { serif: ['Serif', 'var(--serif)'], sans: ['Sans', 'var(--font)'], book: ['Classic', "Georgia, 'Times New Roman', serif"] };
-export const THEMES = { dark: ['Dark', '#0b0b0d', '#d9d9df'], black: ['Black', '#000', '#c4c4ca'], sepia: ['Sepia', '#f3ead7', '#3d3022'], light: ['Light', '#fbfbfc', '#1c1c20'] };
+export const THEMES = { dark: ['Dark', '#0b0b0d', '#d9d9df'], night: ['Night', '#15120e', '#d9cfbd'], black: ['Black', '#000', '#c4c4ca'], paper: ['Paper', '#f6f1e7', '#2a2520'], sepia: ['Sepia', '#f3ead7', '#3d3022'], light: ['Light', '#fbfbfc', '#1c1c20'] };
 
 /** The text itself. Used by the full reader and by the "Text" view of the audio player. */
 export function BookText({ book, onCentreTap, embedded }) {

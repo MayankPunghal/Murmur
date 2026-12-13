@@ -70,17 +70,12 @@ export function Home() {
         ${hero && html`<div class="hero" onClick=${startHero} role="button" aria-label="Open now playing">
           <${Cover} book=${hero} />
           <div class="col grow" style="justify-content:space-between;min-width:0">
-            <div><div class="kick">${hero.id === p.bookId && playing ? 'Now playing' : heroProg > 0 ? 'Continue listening' : 'Start listening'}</div>
-              <div class="name clamp2">${hero.title}</div><div class="ch ell">${hero.id === p.bookId && p.chTitle ? p.chTitle : hero.author}</div></div>
+            <div><div class="name clamp2">${hero.title}</div><div class="ch ell">${hero.id === p.bookId && p.chTitle ? p.chTitle : hero.author}</div></div>
             <div><div class="minibar"><i style=${{ width: heroProg * 100 + '%' }}></i></div>
               <div class="row" style="justify-content:space-between;margin-top:10px"><span style="font-size:12.5px;color:rgba(255,255,255,.75)">${Math.round(heroProg * 100)}% complete</span>
                 <button class="playfab" style="width:48px;height:48px" aria-label=${playing ? 'Pause' : 'Play'} onClick=${async (e) => { e.stopPropagation(); if (hero.id !== p.bookId) await openBook(hero.id); toggle(); }}><${Icon} n=${hero.id === p.bookId && playing ? 'pause' : 'play'} /></button></div></div>
           </div></div>`}
-        <div class="stat-row">
-          <div class="stat"><b>${fmtDuration(stats.today)}</b><span>Listened today</span></div>
-          <div class="stat"><b>${fmtDuration(stats.week)}</b><span>Last 7 days</span></div>
-          <div class="stat"><b>${books.length}</b><span>${books.length === 1 ? 'Book' : 'Books'}</span></div>
-        </div>
+        ${(stats.today > 0 || stats.week > 0) && html`<div class="quiet-line">${fmtDuration(stats.today)} listened today · ${fmtDuration(stats.week)} this week</div>`}
         ${inProgress.length > 1 && html`<h2 class="sec">Jump back in</h2><div class="hscroll">${inProgress.map((b) => html`<${BookCard} book=${b} />`)}</div>`}
         <h2 class="sec">Your library<small onClick=${() => navigate('/library')} style="cursor:pointer">See all</small></h2>
         <div class="hscroll">${books.slice(0, 12).map((b) => html`<${BookCard} book=${b} />`)}</div>`}
