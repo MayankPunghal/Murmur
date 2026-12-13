@@ -22,7 +22,7 @@ document.addEventListener('visibilitychange', () => { lastFrame = 0; });
 const uiBusy = () => document.visibilityState === 'visible';
 const restScale = () => (frameMs > 28 ? 2 : 1);
 export const stats = { genMs: 0, restMs: 0, jobs: 0 };
-let lastRestart = 0, coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
+let sinceStart = 0, lastRestart = 0, coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
 const REST = { low: 3.0, balanced: 1.5, full: 0 };
 /** The player tells the engine whether audio is playing and how many seconds are already scheduled, so it can back off when there is plenty. */
@@ -69,7 +69,7 @@ export async function loadEngine(s) {
         log('worker', m.msg, m.d);
       } else if (m.t === 'ready') {
         log('engine', 'ready', { device: m.device, dtype: m.dtype, threads: m.threads, isolated: m.isolated, fellBack: m.fellBack || '' });
-        restarts = 0;
+        restarts = 0; sinceStart = 0;
         engineState.set({ status: 'ready', progress: 1, device: m.device, dtype: m.dtype, message: '', threads: m.threads, isolated: m.isolated, fellBack: m.fellBack || '' });
         resolve(); pump();
       } else if (m.t === 'error') {
@@ -93,6 +93,15 @@ export async function loadEngine(s) {
           engineState.set({ rtf: cur ? cur * 0.8 + r * 0.2 : r });
           if (wall > 12) log('engine', 'slow sentence', { sec: +wall.toFixed(1), chars: p.text.length, audio: +secs.toFixed(1) });
           p.resolve(m.pcm);
+          // The GPU backend hangs now and then on long runs; a fresh worker costs ~4 s (shaders are cached), a hang costs 25 s.
+          if (++sinceStart >= 30 && !isMock() && lastSettings?.device === 'webgpu' && !probe.playing() && !queue.some((q) => q.prio === PRIO.NOW)) {
+            log('engine', 'recycling the GPU worker', { jobs: sinceStart });
+            if (worker) { worker.terminate(); worker = null; }
+            loadPromise = null; loadedKey = ''; busy = false;
+            engineState.set({ status: 'idle', message: '' });
+            loadEngine(lastSettings).catch((e) => log('engine', 'recycle failed', e.message));
+            return;
+          }
         } else p.reject(new Error(m.message));
         pump();
       }
@@ -159,7 +168,7 @@ function pump() {
   }
   pending.set(job.id, job);
   clearTimeout(job.wd);
-  job.wd = setTimeout(() => { log('engine', 'sentence took over 90 s, restarting the voice engine', { chars: job.text.length }); restartEngine(); }, 90000);
+  job.wd = setTimeout(() => { log('engine', 'sentence took over 25 s, restarting the voice engine', { chars: job.text.length }); restartEngine(); }, 25000);
   worker.postMessage({ t: 'gen', id: job.id, text: job.text, voice: job.voice, speed: job.speed });
 }
 

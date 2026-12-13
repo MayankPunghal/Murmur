@@ -81,7 +81,7 @@ h2.sec small { font-size: 13px; font-weight: 600; color: var(--dim); }
 .chip { height: 34px; padding: 0 14px; border-radius: 999px; background: var(--card2); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex: none; transition: background .2s, transform .15s; }
 .chip:active { transform: scale(.95); }
 .chip.on { background: var(--text); color: #0b0b0d; }
-.chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
+.chips { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); display: flex; gap: 8px; overflow-x: auto; padding: 4px 20px; scrollbar-width: none; } .chips::-webkit-scrollbar { display: none; }
 .badge { font-size: 10.5px; font-weight: 750; letter-spacing: .02em; padding: 2px 7px; border-radius: 6px; background: var(--card3); color: var(--dim); text-transform: uppercase; }
 .badge.good { background: rgba(61,220,151,.14); color: var(--good); } .badge.warm { background: rgba(255,179,64,.14); color: var(--accent); }
 
