@@ -8,6 +8,7 @@ import { library, getBook, removeBook, includedChapters, patchBook } from '../li
 import { engineState, loadEngine, isMock } from '../lib/tts/engine.js';
 import { previewVoice, stopPreview, invalidatePlans, exportChapterWav } from '../lib/synth.js';
 import { Avatar, change } from './settings.js';
+import { pack, refreshPack, downloadVoices, deleteVoice } from '../lib/voicepack.js';
 import { closeOverlay, toast, navigate } from './ui-state.js';
 import { fmtDuration, fmtTime } from '../lib/util.js';
 import * as db from '../lib/db.js';
@@ -17,7 +18,17 @@ export function VoicesSheet({ target = 'voice' }) {
   const e = useStore(engineState);
   const [tab, setTab] = useState('all'); const [busy, setBusy] = useState(null);
   const cur = s[target];
-  useEffect(() => stopPreview, []);
+  const pk = useStore(pack);
+  const [dl, setDl] = useState(null);
+  useEffect(() => { refreshPack(); return stopPreview; }, []);
+  const toggleFile = async (id, ev) => {
+    ev.stopPropagation();
+    try {
+      if (pk.voices[id]) { if (!confirm(`Delete the ${VOICES[id][0]} voice from this device? It downloads again when used.`)) return; await deleteVoice(id); }
+      else { setDl(id); await downloadVoices([id]); }
+    } catch (err) { toast(err.message); }
+    setDl(null); refreshPack();
+  };
   const pick = (id) => { change({ [target]: id }, 'render'); };
   const preview = async (id, ev) => {
     ev.stopPropagation();
@@ -32,6 +43,7 @@ export function VoicesSheet({ target = 'voice' }) {
     ${e.status !== 'ready' && !isMock() && html`<div class="page-pad dim" style="font-size:12.5px;margin:4px 0 8px">Previews need the voice engine. It loads the first time you tap ▶.</div>`}
     ${list.map(([id, v]) => html`<div class="opt ${cur === id ? 'on' : ''}" role="button" onClick=${() => pick(id)}>
       <${Avatar} id=${id} /><div class="l"><b>${v[0]} <span class="badge" style="margin-left:4px">${v[1]} ${v[2]}</span> ${v[3] <= 'B' && html`<span class="badge good" style="margin-left:4px">Top quality</span>`}</b><span>${v[4]}</span></div>
+      <button class="ibtn sm" style=${'background:var(--card3);' + (pk.voices[id] ? 'color:var(--good)' : '')} aria-label=${(pk.voices[id] ? 'Delete ' : 'Download ') + v[0]} onClick=${(ev) => toggleFile(id, ev)}>${dl === id ? html`<div class="spinner" style="width:16px;height:16px;border-width:2px"></div>` : html`<${Icon} n=${pk.voices[id] ? 'trash' : 'download'} />`}</button>
       <button class="ibtn sm" style="background:var(--card3)" aria-label=${'Preview ' + v[0]} onClick=${(ev) => preview(id, ev)}>${busy === id ? html`<div class="spinner" style="width:16px;height:16px;border-width:2px"></div>` : html`<${Icon} n="play" />`}</button>
       <div class="rad"></div></div>`)}
   </${Sheet}>`;

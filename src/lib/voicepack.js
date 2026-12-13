@@ -1,6 +1,7 @@
 // Manage the voice files stored on this device: the Kokoro model (Cache "transformers-cache") and each voice (Cache "kokoro-voices").
 import { VOICES } from './settings.js';
 import { unloadEngine } from './tts/engine.js';
+import { createStore } from './store.js';
 
 const BASE = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/';
 export const voiceUrl = (id) => `${BASE}voices/${id}.bin`;
@@ -47,3 +48,7 @@ export async function deleteModel() {
   const mc = await caches.open('transformers-cache');
   for (const req of await mc.keys()) if (isModelUrl(req.url)) await mc.delete(req);
 }
+
+/** Shared, always-current view of what is stored (used by Settings and the voice picker). */
+export const pack = createStore({ voices: {}, modelBytes: 0, voiceBytes: 0, ready: false });
+export const refreshPack = async () => pack.set({ ...(await packStatus()), ready: true });
