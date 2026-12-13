@@ -11,6 +11,7 @@ import { navigate, openNowPlaying, toast } from './ui-state.js';
 import { runImport, takeSharedFiles } from './importer.js';
 import { fmtDuration, fmtBytes } from '../lib/util.js';
 import { renderState } from '../lib/synth.js';
+import { overnight, startOvernight, stopOvernight, wakeLockSupported } from '../lib/overnight.js';
 import { ACCEPT } from '../lib/formats.js';
 import { scanDirectoryHandle, scanFileList, fileOf, canPickDirectory } from '../lib/scan.js';
 
@@ -87,6 +88,27 @@ export function BookCard({ book, onOpen }) {
     <div class="name clamp2">${book.title}</div><div class="by ell">${book.author || (book.source === 'pdf' ? 'PDF' : 'EPUB')}</div></div>`;
 }
 
+function OvernightCard({ count }) {
+  const o = useStore(overnight);
+  const [dim, setDim] = useState(false);
+  const pct = o.total ? Math.round(((o.done + (o.running ? 0.5 : 0)) / o.total) * 100) : 0;
+  if (!count) return null;
+  return html`<div class="job" style="margin:0 20px 14px">
+    <div class="row gap12"><div style="width:44px;height:44px;border-radius:14px;background:rgba(255,179,64,.14);color:var(--accent);display:grid;place-items:center;flex:none"><${Icon} n="download" size="24" /></div>
+      <div class="grow"><b>${o.running ? 'Converting your library…' : o.finished ? 'Library is ready' : 'Convert all books'}</b>
+        <div class="dim" style="font-size:12.5px">${o.running ? `Book ${o.index} of ${o.total}${o.title ? ': ' + o.title : ''}` : o.finished ? `${o.done} ${o.done === 1 ? 'book' : 'books'} ready offline` : 'Prepare every book for instant offline listening. Start it before bed.'}</div></div></div>
+    ${o.running && html`<div style="margin-top:12px;height:6px;border-radius:6px;background:var(--card3)"><div style=${'height:100%;border-radius:6px;background:var(--accent);transition:width .4s;width:' + pct + '%'}></div></div>
+      <div class="faint" style="font-size:12px;margin-top:8px">${o.wake ? 'Screen is kept awake. ' : wakeLockSupported() ? '' : 'This browser cannot keep the screen awake. '}Keep Murmur open on screen and plug in the charger. Closing it pauses the job, and it resumes when you reopen the app.</div>`}
+    ${o.failed.length ? html`<div style="color:var(--warn,#ff7a3d);font-size:12.5px;margin-top:8px">${o.failed.length} failed: ${o.failed.map((f) => f.title).join(', ')}</div>` : null}
+    <div class="row gap8" style="margin-top:12px">
+      ${o.running ? html`<button class="btn sec" style="flex:1" onClick=${() => setDim(true)}>Dim screen</button><button class="btn sec" onClick=${stopOvernight}>Stop</button>`
+        : html`<button class="btn primary" style="flex:1" onClick=${startOvernight}>${o.finished ? 'Run again' : 'Convert all'}</button>`}
+    </div>
+    ${dim && html`<div onClick=${() => setDim(false)} style="position:fixed;inset:0;z-index:999;background:#000;color:#555;display:grid;place-items:center;text-align:center;font-size:14px;padding:30px">
+      <div>${o.running ? `Converting book ${o.index} of ${o.total}` : 'Finished'}<div style="font-size:12px;margin-top:6px">Tap anywhere to wake</div></div></div>`}
+  </div>`;
+}
+
 export function LibraryView() {
   const { books } = useStore(library);
   const [q, setQ] = useState(''); const [f, setF] = useState('all'); const [list, setList] = useState(false);
@@ -95,6 +117,7 @@ export function LibraryView() {
   return html`<div class="view scroll ${p ? 'has-mini' : ''}">
     <div class="page-pad row" style="justify-content:space-between"><h1 class="title">Library</h1>
       <div class="row gap4"><button class="ibtn ghost" aria-label=${list ? 'Grid view' : 'List view'} onClick=${() => setList(!list)}><${Icon} n=${list ? 'library' : 'list'} /></button><button class="ibtn ghost" aria-label="Add book" onClick=${() => navigate('/import')}><${Icon} n="plus" /></button></div></div>
+    <${OvernightCard} count=${books.length} />
     <label class="search"><${Icon} n="search" /><input placeholder="Search your books" value=${q} onInput=${(e) => setQ(e.target.value)} aria-label="Search library" /></label>
     <div class="chips" style="margin-top:12px">${[['all', 'All'], ['progress', 'In progress'], ['new', 'Not started'], ['finished', 'Finished'], ['offline', 'Ready offline']].map(([k, l]) => html`<button class="chip ${f === k ? 'on' : ''}" onClick=${() => setF(k)}>${l}</button>`)}</div>
     <div style="height:14px"></div>

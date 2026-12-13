@@ -107,11 +107,11 @@ export async function chapterStatus(bookId, ch) {
 }
 
 export function renderBook(bookId, chapters = null) {
-  if (jobs.has(bookId)) return;
+  if (jobs.has(bookId)) return Promise.resolve();
   const tag = 'render:' + bookId;
   const job = { cancel: false, tag };
   jobs.set(bookId, job);
-  (async () => {
+  return (async () => {
     const book = getBook(bookId);
     const list = chapters || includedChapters(book);
     let doneSegs = 0, totalSegs = 0;
