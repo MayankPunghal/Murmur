@@ -43,7 +43,8 @@ export const PRESETS = {
 export const DEFAULTS = {
   engine: 'kokoro',          // 'kokoro' | 'system' | 'mock'
   quality: 'q8',             // q8 (92MB) | fp16 | fp32
-  device: 'wasm',            // wasm | webgpu
+  device: 'webgpu',          // webgpu (falls back to wasm if unsupported) | wasm
+  gpuLoad: 'balanced',       // low | balanced | full: how much of the time background rendering may keep the GPU busy
   voice: 'af_heart',
   dialogue: false, dialogueVoice: 'am_michael',
   preset: 'narrator',
@@ -62,7 +63,13 @@ export const DEFAULTS = {
 };
 const KEY = 'murmur.settings.v1';
 function load() {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+    // one-time migration: earlier versions saved the old CPU default, so move existing users to the GPU default
+    if (saved.device === 'wasm' && !localStorage.getItem('murmur.gpuDefault')) saved.device = 'webgpu';
+    localStorage.setItem('murmur.gpuDefault', '1');
+    return { ...DEFAULTS, ...saved };
+  } catch { return { ...DEFAULTS }; }
 }
 export const settings = createStore(load());
 settings.subscribe((s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} });

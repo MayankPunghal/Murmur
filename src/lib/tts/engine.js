@@ -11,6 +11,11 @@ const pending = new Map();   // id -> {resolve,reject,tag,startedAt,chars}
 const queue = [];            // [{prio, seq, job}]
 let busy = false;
 let mockMode = false;
+let coolTimer = null, coolUntil = 0;
+// Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
+const REST = { low: 2.0, balanced: 1.0, full: 0 };
+export const setGpuLoad = (v) => { restFactor = REST[v] ?? REST.balanced; };
+let restFactor = REST.balanced;
 
 export const isMock = () => mockMode || new URLSearchParams(location.search).get('engine') === 'mock';
 
@@ -30,6 +35,7 @@ function mockSynth(text, speed) {
 }
 
 export async function loadEngine(s) {
+  setGpuLoad(s.gpuLoad);
   const key = `${s.engine}|${s.device}|${s.quality}`;
   if (isMock()) { mockMode = true; engineState.set({ status: 'ready', progress: 1, device: 'mock', dtype: 'mock', message: 'Demo voice (no model)' }); return; }
   if (s.engine !== 'kokoro') return;
@@ -54,6 +60,10 @@ export async function loadEngine(s) {
         const p = pending.get(m.id); if (!p) return;
         pending.delete(m.id);
         busy = false;
+        if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor) {
+          // rest after background/prefetch work; an urgent request cancels the rest (see synth())
+          coolUntil = performance.now() + ((performance.now() - p.startedAt) * restFactor);
+        }
         if (m.t === 'audio') {
           const secs = m.pcm.length / m.sr, wall = (performance.now() - p.startedAt) / 1000;
           const r = secs / Math.max(0.001, wall), cur = engineState.get().rtf;
@@ -71,6 +81,10 @@ export async function loadEngine(s) {
 
 function pump() {
   if (busy) return;
+  const rest = coolUntil - performance.now();
+  if (rest > 0 && queue.length && !queue.some((q) => q.prio === PRIO.NOW)) {
+    clearTimeout(coolTimer); coolTimer = setTimeout(pump, rest); return;
+  }
   if (!isMock() && engineState.get().status !== 'ready') return;
   if (!queue.length) return;
   queue.sort((a, b) => a.prio - b.prio || a.seq - b.seq);
@@ -95,8 +109,9 @@ function pump() {
 export function synth(text, { voice, pace = 1, prio = PRIO.SOON, tag = '' } = {}) {
   return new Promise((resolve, reject) => {
     const id = ++seq;
-    const job = { id, text, voice, speed: Math.min(2, Math.max(0.5, pace)), tag, resolve: (pcm) => resolve(normalize(trimSilence(pcm, SR))), reject };
+    const job = { id, prio, text, voice, speed: Math.min(2, Math.max(0.5, pace)), tag, resolve: (pcm) => resolve(normalize(trimSilence(pcm, SR))), reject };
     queue.push({ prio, seq: id, job });
+    if (prio === PRIO.NOW) { coolUntil = 0; clearTimeout(coolTimer); }
     pump();
   });
 }

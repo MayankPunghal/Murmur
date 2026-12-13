@@ -4,7 +4,7 @@ import { Slider, Toggle } from './components.js';
 import { useStore } from '../lib/store.js';
 import { settings, setSetting, applyPreset, PRESETS, VOICES, DEFAULTS } from '../lib/settings.js';
 import { player, reflow, replan, applyEq } from '../lib/player.js';
-import { engineState, loadEngine, isMock } from '../lib/tts/engine.js';
+import { engineState, loadEngine, isMock, setGpuLoad } from '../lib/tts/engine.js';
 import * as db from '../lib/db.js';
 import { fmtBytes } from '../lib/util.js';
 import { openSheet, toast } from './ui-state.js';
@@ -73,7 +73,9 @@ export function SettingsView() {
       ${e.fellBack && html`<div class="opt"><div class="l"><span style="color:var(--accent)">GPU unavailable here, using CPU instead.</span></div></div>`}
       <div class="opt"><div class="l"><b>Quality</b><span>${{ q8: 'Compact (92 MB) — fast, excellent', fp16: 'Balanced (163 MB)', fp32: 'Studio (326 MB) — best fidelity, use with GPU' }[s.quality]}</span></div></div>
       <div class="seg" style="margin:0 16px 12px">${[['q8', 'Compact'], ['fp16', 'Balanced'], ['fp32', 'Studio']].map(([k, l]) => html`<button class=${s.quality === k ? 'on' : ''} onClick=${() => { setSetting({ quality: k, device: k === 'fp32' ? 'webgpu' : s.device }); toast('Takes effect next time the engine loads'); }}>${l}</button>`)}</div>
-      <div class="opt"><div class="l"><b>Use GPU when available</b><span>Fastest on recent phones. Falls back automatically.</span></div><${Toggle} on=${s.device === 'webgpu'} label="WebGPU" onChange=${(on) => setSetting({ device: on ? 'webgpu' : 'wasm', ...(on ? {} : { quality: s.quality === 'fp32' ? 'q8' : s.quality }) })} /></div>
+      <div class="opt"><div class="l"><b>Use GPU when available</b><span>On by default. Falls back to the CPU automatically if unsupported.</span></div><${Toggle} on=${s.device === 'webgpu'} label="WebGPU" onChange=${(on) => setSetting({ device: on ? 'webgpu' : 'wasm', ...(on ? {} : { quality: s.quality === 'fp32' ? 'q8' : s.quality }) })} /></div>
+      <div class="opt"><div class="l"><b>GPU usage while rendering</b><span>Lower leaves the screen smooth while audio is prepared in the background. Full is fastest.</span></div></div>
+      <div class="seg" style="margin:0 16px 12px">${[['low', 'Light'], ['balanced', 'Balanced'], ['full', 'Full']].map(([k, l]) => html`<button class=${(s.gpuLoad || 'balanced') === k ? 'on' : ''} onClick=${() => { setSetting({ gpuLoad: k }); setGpuLoad(k); }}>${l}</button>`)}</div>
       <div class="opt"><div class="l"><b>Instant system voice</b><span>Uses your phone's built-in voices. No download, but no seeking by time and it pauses with the screen off.</span></div><${Toggle} on=${s.engine === 'system'} label="System voice" onChange=${(on) => { setSetting({ engine: on ? 'system' : 'kokoro' }); replan(); }} /></div>
     </div>
 
