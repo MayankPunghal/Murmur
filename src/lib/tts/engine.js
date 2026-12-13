@@ -12,6 +12,14 @@ const pending = new Map();   // id -> {resolve,reject,tag,startedAt,chars}
 const queue = [];            // [{prio, seq, job}]
 let busy = false;
 let mockMode = false;
+// Rest between sentences only while the phone is in use: a recent touch, or a screen that is drawing slowly.
+// When nobody is touching it (or the screen is off) rendering runs flat out.
+let lastInput = 0, frameMs = 16, lastFrame = 0;
+for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, () => { lastInput = performance.now(); }, { passive: true, capture: true });
+const tickFrame = (t) => { if (lastFrame) frameMs = frameMs * 0.9 + Math.min(200, t - lastFrame) * 0.1; lastFrame = t; requestAnimationFrame(tickFrame); };
+requestAnimationFrame(tickFrame);
+document.addEventListener('visibilitychange', () => { lastFrame = 0; });
+const uiBusy = () => document.visibilityState === 'visible' && (performance.now() - lastInput < 4000 || frameMs > 28);
 export const stats = { genMs: 0, restMs: 0, jobs: 0 };
 let coolTimer = null, coolUntil = 0, lastSettings = null, restarts = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
@@ -72,7 +80,7 @@ export async function loadEngine(s) {
         clearTimeout(p.wd);
         pending.delete(m.id);
         busy = false;
-        if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && !(probe.playing() && probe.ahead() < 6)) {
+        if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && uiBusy() && !(probe.playing() && probe.ahead() < 6)) {
           // rest after background/prefetch work; an urgent request cancels the rest (see synth())
           const rest = (performance.now() - p.startedAt) * restFactor;
           coolUntil = performance.now() + rest; stats.restMs += rest;

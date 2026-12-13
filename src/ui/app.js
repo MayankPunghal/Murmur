@@ -51,7 +51,7 @@ export function App() {
       <nav class="tabbar" aria-label="Main">
         <${T} id="home" path="/" icon="home" label="Home" />
         <${T} id="library" path="/library" icon="library" label="Library" />
-        <button class="tab add ${tab === 'import' ? 'on' : ''}" onClick=${() => navigate('/import')} aria-label="Add book"><span class="plus"><${Icon} n="plus" /></span></button>
+        <button class="tab add ${tab === 'import' ? 'on' : ''}" onClick=${() => navigate('/import')} aria-label="Add book"><span class="plus"><${Icon} n="plus" /></span><span>Add</span></button>
         <${T} id="settings" path="/settings" icon="settings" label="Settings" />
       </nav>
     </div>

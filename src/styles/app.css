@@ -50,8 +50,8 @@ h2.sec small { font-size: 13px; font-weight: 600; color: var(--dim); }
 .tab svg { width: 24px; height: 24px; transition: transform .25s var(--spring); }
 .tab.on { color: var(--text); } .tab.on svg { transform: translateY(-1px) scale(1.06); }
 .tab:active svg { transform: scale(.88); }
-.tab.add .plus { width: 44px; height: 32px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--accent-ink); }
-.tab.add .plus svg { width: 22px; height: 22px; }
+.tab.add .plus { width: 44px; height: 32px; margin: -4px 0; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--accent-ink); }
+.tab.add .plus svg { width: 22px; height: 22px; } .tab.add { color: var(--faint); } .tab.add.on { color: var(--text); }
 
 /* ---------- mini player ---------- */
 .mini { position: absolute; z-index: 29; left: 8px; right: 8px; bottom: calc(var(--tab-h) + var(--sab) + 8px); height: var(--mini-h); border-radius: 14px; padding: 8px 10px 8px 8px; display: flex; align-items: center; gap: 12px; background: rgb(var(--tint)); background: linear-gradient(rgba(0,0,0,.42), rgba(0,0,0,.42)), rgb(var(--tint)); box-shadow: 0 8px 30px rgba(0,0,0,.5); overflow: hidden; animation: miniIn .45s var(--spring); transition: background .5s; }
