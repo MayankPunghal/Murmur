@@ -68,11 +68,11 @@ export function NowPlaying() {
       </div>
       <div class="bookline"><button onClick=${() => openSheet('page')} aria-label="Go to page" style="font-weight:650;color:var(--text)">Page ${st.page}<span class="dim" style="font-weight:500"> of ${book.pageCount}</span></button><div class="minibar"><i style=${{ width: bookFrac * 100 + '%' }}></i></div><span>${fmtDuration(Math.max(0, st.bookDur - st.bookPos))} left</span></div>
       <div class="np-foot">
-        <button class="pill" onClick=${() => openSheet('speed')} aria-label="Playback speed"><${Icon} n="gauge" />${speed.toFixed(2).replace(/0$/, '').replace(/\.$/, '')}×</button>
-        <button class="pill" onClick=${() => openSheet('voices', { target: 'voice' })} aria-label="Voice"><${Icon} n="voice" />Voice</button>
-        <button class="pill ${mode === 'text' ? 'on' : ''}" onClick=${() => setMode(mode === 'art' ? 'text' : 'art')} aria-pressed=${mode === 'text'}><${Icon} n="text" />Text</button>
-        <button class="pill" onClick=${() => openSheet('chapters')} aria-label="Chapters"><${Icon} n="list" /></button>
-        <button class="pill ${st.sleep ? 'on' : ''}" onClick=${() => openSheet('sleep')} aria-label="Sleep timer"><${Icon} n="moon" />${sleepLeft != null ? sleepLeft + 'm' : ''}</button>
+        <button class="nb" onClick=${() => openSheet('speed')} aria-label="Playback speed"><${Icon} n="gauge" /><span>${speed.toFixed(2).replace(/0$/, '').replace(/\.$/, '')}×</span></button>
+        <button class="nb" onClick=${() => openSheet('voices', { target: 'voice' })} aria-label="Voice"><${Icon} n="voice" /><span>Voice</span></button>
+        <button class="nb ${mode === 'text' ? 'on' : ''}" onClick=${() => setMode(mode === 'art' ? 'text' : 'art')} aria-pressed=${mode === 'text'}><${Icon} n="text" /><span>Text</span></button>
+        <button class="nb" onClick=${() => openSheet('chapters')} aria-label="Chapters"><${Icon} n="list" /><span>Chapters</span></button>
+        <button class="nb ${st.sleep ? 'on' : ''}" onClick=${() => openSheet('sleep')} aria-label="Sleep timer"><${Icon} n="moon" /><span>${sleepLeft != null ? sleepLeft + ' min' : 'Sleep'}</span></button>
       </div>
     </div></div>`;
 }

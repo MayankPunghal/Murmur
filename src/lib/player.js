@@ -5,7 +5,7 @@ import { createStore } from './store.js';
 import { settings } from './settings.js';
 import { getBook, patchBook, nextIncluded, firstIncluded, includedChapters, getParas, pageOf, generatedCover } from './library.js';
 import { getPlan, ensureSeg, renderAhead, secPerChar, isRendered } from './synth.js';
-import { PRIO, engineState } from './tts/engine.js';
+import { PRIO, engineState, probe as probeEngine } from './tts/engine.js';
 import { shape } from './wsola.js';
 import { SR } from './audio.js';
 import * as db from './db.js';
@@ -101,6 +101,9 @@ function shapedBuffer(key, pcm) {
   }
   return b;
 }
+
+probeEngine.playing = () => wantPlay;
+probeEngine.ahead = () => (ctx ? Math.max(0, scheduledEnd - ctx.currentTime) : 0);
 
 // ---------- scheduler (WebAudio runner) ----------
 async function pump(myEpoch) {
@@ -232,7 +235,7 @@ export async function play() {
   restartPump();
   setStatus('buffering');
   if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-  renderAhead(book.id, cursor.ch);
+  renderAhead(book.id, cursor.ch, undefined, cursor.seg);
 }
 export function pause(save = true) {
   if (!wantPlay && player.get().status !== 'buffering') return;
@@ -389,6 +392,11 @@ async function prefetch() {
     if (isRendered(p, i) && !Number.isNaN(p.durs[i])) continue;
     n++;
     ensureSeg(p, i, i === from ? PRIO.NOW : PRIO.SOON).catch(() => {});
+  }
+  // close to the end of the chapter: get the start of the next one ready so the chapter change has no wait
+  if (wantPlay && from + 8 >= p.segs.length) {
+    const nx = nextIncluded(book, cursor.ch);
+    if (nx >= 0) planFor(nx).then((np) => { for (let i = 0, n = 0; i < np.segs.length && n < 4; i++) { if (isRendered(np, i)) continue; n++; ensureSeg(np, i, PRIO.SOON).catch(() => {}); } }).catch(() => {});
   }
 }
 function finishStop() {

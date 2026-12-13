@@ -3,7 +3,7 @@ import * as db from './db.js';
 import { buildSegments, segSig } from './text.js';
 import { settings, dictVersion } from './settings.js';
 import { getBook, getParas, includedChapters, firstIncluded } from './library.js';
-import { synth, loadEngine, PRIO, engineState, isMock, cancelTag } from './tts/engine.js';
+import { synth, loadEngine, PRIO, engineState, isMock, cancelTag, probe } from './tts/engine.js';
 import { SR, toInt16, fromInt16 } from './audio.js';
 import { createStore } from './store.js';
 import { hash } from './util.js';
@@ -106,7 +106,7 @@ export async function chapterStatus(bookId, ch) {
   return { done: plan.have, total: plan.segs.length, sec, complete: plan.have >= plan.segs.length && plan.segs.length > 0 };
 }
 
-export function renderBook(bookId, chapters = null) {
+export function renderBook(bookId, chapters = null, { fromSeg = 0 } = {}) {
   if (jobs.has(bookId)) return Promise.resolve();
   const tag = 'render:' + bookId;
   const job = { cancel: false, tag };
@@ -117,14 +117,17 @@ export function renderBook(bookId, chapters = null) {
     let doneSegs = 0, totalSegs = 0;
     const plans = [];
     setJob(bookId, { running: true, phase: 'planning', chDone: 0, chTotal: list.length, segDone: 0, segTotal: 0, error: null, startedAt: Date.now() });
-    for (const ch of list) { const p = await getPlan(bookId, ch); plans.push(p); totalSegs += p.segs.length - p.have; }
+    for (const [k, ch] of list.entries()) { const p = await getPlan(bookId, ch); plans.push(p); totalSegs += Math.max(0, p.segs.length - p.have - (k === 0 ? Math.min(fromSeg, p.segs.length) : 0)); }
     setJob(bookId, { segTotal: totalSegs, phase: 'rendering' });
     const t0 = Date.now();
     try {
       for (let k = 0; k < plans.length && !job.cancel; k++) {
         const p = plans[k];
-        for (let i = 0; i < p.segs.length && !job.cancel; i++) {
+        for (let i = k === 0 ? fromSeg : 0; i < p.segs.length && !job.cancel; i++) {
           if (isRendered(p, i)) continue;
+          // never compete with playback: wait while the voice is speaking (the player prepares what it needs itself)
+          while (probe.playing() && !job.cancel) await new Promise((r) => setTimeout(r, 500));
+          if (job.cancel) break;
           await ensureSeg(p, i, PRIO.BACKGROUND, tag);
           doneSegs++;
           if (doneSegs % 3 === 0 || doneSegs === totalSegs) {
@@ -145,13 +148,13 @@ export function cancelRender(bookId) { const j = jobs.get(bookId); if (j) { j.ca
 export const isRendering = (bookId) => jobs.has(bookId);
 
 /** Keep the next chapters rendered while listening. */
-export function renderAhead(bookId, ch, mode = settings.get().renderAhead) {
+export function renderAhead(bookId, ch, mode = settings.get().renderAhead, fromSeg = 0) {
   if (mode === 'off' || jobs.has(bookId)) return;
   const book = getBook(bookId);
   const inc = includedChapters(book);
   const idx = inc.indexOf(ch);
   const list = mode === 'book' ? inc.slice(Math.max(0, idx)) : inc.slice(Math.max(0, idx), idx + 3);
-  if (list.length) renderBook(bookId, list);
+  if (list.length) renderBook(bookId, list, { fromSeg });
 }
 
 export async function exportChapterWav(bookId, ch) {

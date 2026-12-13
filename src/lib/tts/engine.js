@@ -13,7 +13,9 @@ let busy = false;
 let mockMode = false;
 let coolTimer = null, coolUntil = 0;
 // Share of wall time background synthesis may keep the GPU/CPU busy: leaves gaps so the screen stays smooth.
-const REST = { low: 2.0, balanced: 1.0, full: 0 };
+const REST = { low: 3.0, balanced: 1.5, full: 0 };
+/** The player tells the engine whether audio is playing and how many seconds are already scheduled, so it can back off when there is plenty. */
+export const probe = { playing: () => false, ahead: () => 0 };
 export const setGpuLoad = (v) => { restFactor = REST[v] ?? REST.balanced; };
 let restFactor = REST.balanced;
 
@@ -60,7 +62,7 @@ export async function loadEngine(s) {
         const p = pending.get(m.id); if (!p) return;
         pending.delete(m.id);
         busy = false;
-        if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor) {
+        if (m.t === 'audio' && p.prio !== PRIO.NOW && restFactor && !(probe.playing() && probe.ahead() < 6)) {
           // rest after background/prefetch work; an urgent request cancels the rest (see synth())
           coolUntil = performance.now() + ((performance.now() - p.startedAt) * restFactor);
         }
