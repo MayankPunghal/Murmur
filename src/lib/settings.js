@@ -69,6 +69,8 @@ function load() {
     // one-time migration: earlier versions saved the old CPU default, so move existing users to the GPU default
     if (saved.device === 'wasm' && !localStorage.getItem('murmur.gpuDefault')) saved.device = 'webgpu';
     localStorage.setItem('murmur.gpuDefault', '1');
+    // a strong presence boost (3 kHz) is what makes speech sound thin and harsh: pull old values back once
+    if (!localStorage.getItem('murmur.eqSoft')) { if (saved.presence > 2) saved.presence = 1; localStorage.setItem('murmur.eqSoft', '1'); }
     return { ...DEFAULTS, ...saved };
   } catch { return { ...DEFAULTS }; }
 }

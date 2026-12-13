@@ -17,7 +17,7 @@ export const player = createStore({
   sleep: null, error: null, ended: false, segText: '', updated: 0,
 });
 
-let ctx, master, bus, low, pres, comp, audioEl, dest;
+let harsh, ctx, master, bus, low, pres, soft, comp, audioEl, dest;
 let book = null, plan = null;
 let items = [];                 // scheduled buffers [{ch,seg,start,end,gapEnd,src}]
 let scheduledEnd = 0, epoch = 0;
@@ -41,9 +41,12 @@ function initAudio() {
   bus = ctx.createGain();
   low = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 180;
   pres = ctx.createBiquadFilter(); pres.type = 'peaking'; pres.frequency.value = 3200; pres.Q.value = 0.8;
+  // a touch of top-end softening and a gentle cut in the harsh 2-5 kHz band: the voice model's output can sound thin and sibilant
+  soft = ctx.createBiquadFilter(); soft.type = 'highshelf'; soft.frequency.value = 6500; soft.gain.value = -3;
+  harsh = ctx.createBiquadFilter(); harsh.type = 'peaking'; harsh.frequency.value = 4200; harsh.Q.value = 1.1; harsh.gain.value = -1.5;
   comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -22; comp.knee.value = 18; comp.ratio.value = 2.2; comp.attack.value = 0.012; comp.release.value = 0.25;
-  bus.connect(low); low.connect(pres); pres.connect(comp); comp.connect(master);
+  bus.connect(low); low.connect(pres); pres.connect(harsh); harsh.connect(soft); soft.connect(comp); comp.connect(master);
   audioEl = document.createElement('audio');
   audioEl.playsInline = true; audioEl.setAttribute('playsinline', ''); audioEl.style.display = 'none';
   document.body.appendChild(audioEl);

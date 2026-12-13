@@ -51,7 +51,7 @@ export function SettingsView() {
       <${Slider} label="Narration pace" min=${0.7} max=${1.4} step=${0.01} value=${s.pace} fmt=${(x) => x.toFixed(2) + '×'} hint="How the voice itself speaks. Changes the audio, so it's re-prepared." onInput=${(x) => setSetting({ pace: x, preset: 'custom' })} onChange=${() => { invalidatePlans(); replan(); }} />
       <${Slider} label="Pitch / tone" min=${-4} max=${4} step=${0.5} value=${s.pitch} fmt=${(x) => (x > 0 ? '+' : '') + x + ' st'} hint="Lower = deeper, weightier. Applies instantly, no re-render." onInput=${(x) => change({ pitch: x, preset: 'custom' })} />
       <${Slider} label="Warmth" min=${-6} max=${8} step=${0.5} value=${s.warmth} fmt=${(x) => (x > 0 ? '+' : '') + x + ' dB'} onInput=${(x) => change({ warmth: x, preset: 'custom' }, 'eq')} />
-      <${Slider} label="Clarity (presence)" min=${-6} max=${8} step=${0.5} value=${s.presence} fmt=${(x) => (x > 0 ? '+' : '') + x + ' dB'} hint="Boosts consonants so words stay crisp at high speed." onInput=${(x) => change({ presence: x, preset: 'custom' }, 'eq')} />
+      <${Slider} label="Clarity (presence)" min=${-6} max=${3} step=${0.5} value=${s.presence} fmt=${(x) => (x > 0 ? '+' : '') + x + ' dB'} hint="Keep this low: a big boost makes the voice thin and harsh." onInput=${(x) => change({ presence: x, preset: 'custom' }, 'eq')} />
     </div>
     <div class="gtitle">Pauses</div>
     <div class="group">
