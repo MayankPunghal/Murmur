@@ -36,6 +36,7 @@ export const PRESETS = {
   calm: { label: 'Calm', blurb: 'Slower, softer, longer pauses', pace: 0.9, pauses: { sentence: 0.4, paragraph: 1.0, heading: 1.4, chapter: 2.6 }, warmth: 3, presence: -1, pitch: -1 },
   brisk: { label: 'Brisk', blurb: 'Tight and energetic', pace: 1.12, pauses: { sentence: 0.16, paragraph: 0.45, heading: 0.8, chapter: 1.4 }, warmth: 0, presence: 2, pitch: 0 },
   dramatic: { label: 'Dramatic', blurb: 'Weighty beats, deeper tone', pace: 0.95, pauses: { sentence: 0.34, paragraph: 0.95, heading: 1.3, chapter: 2.4 }, warmth: 2, presence: 1, pitch: -2 },
+  deep: { label: 'Deep narrator', blurb: 'Low, slow and weighty', voice: 'bm_george', pace: 0.88, pauses: { sentence: 0.4, paragraph: 1.0, heading: 1.4, chapter: 2.6 }, warmth: 4, presence: 0, pitch: -3 },
   study: { label: 'Study', blurb: 'Crisp and clear, no drama', pace: 1.0, pauses: { sentence: 0.3, paragraph: 0.6, heading: 0.9, chapter: 1.5 }, warmth: -1, presence: 3, pitch: 0 },
 };
 
@@ -68,7 +69,7 @@ settings.subscribe((s) => { try { localStorage.setItem(KEY, JSON.stringify(s)); 
 export const setSetting = (patch) => settings.set(patch);
 export function applyPreset(id) {
   const p = PRESETS[id];
-  if (p) settings.set({ preset: id, pace: p.pace, pauses: { ...p.pauses }, warmth: p.warmth, presence: p.presence, pitch: p.pitch });
+  if (p) settings.set({ preset: id, ...(p.voice ? { voice: p.voice } : {}), pace: p.pace, pauses: { ...p.pauses }, warmth: p.warmth, presence: p.presence, pitch: p.pitch });
 }
 /** Settings that change the *cached* audio (everything else applies instantly). */
 export const renderSig = (s = settings.get()) => `${s.engine}|${s.quality}|${s.voice}|${s.dialogue ? s.dialogueVoice : '-'}|${s.pace}`;
